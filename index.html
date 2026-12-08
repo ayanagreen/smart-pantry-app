@@ -322,6 +322,13 @@
 
   /* ---------- Toast ---------- */
   .toast { position: absolute; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); background: var(--forest-deep); color: #EAF3EC; padding: 10px 16px; border-radius: 22px; font-size: 12.5px; font-weight: 600; box-shadow: var(--shadow-lift); opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; z-index: 70; max-width: 80%; text-align: center; }
+  .prompt-scrim { position: absolute; inset: 0; background: rgba(18,51,36,.5); opacity: 0; pointer-events: none; transition: opacity .18s ease; z-index: 80; }
+  .prompt-scrim.show { opacity: 1; pointer-events: auto; }
+  .prompt-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.95); width: calc(100% - 64px); max-width: 320px; background: var(--surface); border-radius: 18px; padding: 18px; box-shadow: var(--shadow-lift); z-index: 90; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; }
+  .prompt-card.show { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%) scale(1); }
+  .prompt-card__title { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 12px; }
+  .prompt-card__row { display: flex; gap: 10px; margin-top: 14px; }
+  .prompt-card__row .btn-ghost, .prompt-card__row .btn-primary { flex: 1 1 0; margin-top: 0; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   /* ---------- Recency badge + item detail + shopping list ---------- */
@@ -365,6 +372,7 @@
   /* ---------- Favorite star ---------- */
   .favstar { color: var(--amber); font-size: .85em; }
   .star { border: 0; background: var(--surface-2); cursor: pointer; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-faint); transition: color .15s ease, background .15s ease; }
+  .icon-btn { border: 0; background: var(--surface-2); cursor: pointer; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink-soft); margin-right: 8px; }
   .star svg { width: 21px; height: 21px; }
   .star.on { color: var(--amber); background: var(--amber-tint); }
 
@@ -426,7 +434,7 @@
         <div class="appbar__row">
           <div class="brand">
             <span class="brand__mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#EAF3EC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg></span>
-            <span><div class="brand__name">Smart Pantry</div><div class="brand__sub">The Green Family · 4 members</div></span>
+            <span><div class="brand__name">Smart Pantry</div><div class="brand__sub">The Green Family · <span id="familyMemberCount">4 members</span></div></span>
           </div>
           <div class="appbar__actions">
             <button class="theme-btn js-theme" aria-label="Toggle dark mode"><svg class="js-theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg></button>
@@ -477,12 +485,7 @@
 
         <section aria-label="Needs attention">
           <div class="section__head"><h2 class="section__title">Needs attention</h2><button class="section__link" data-goto="pantry">See all</button></div>
-          <div class="alerts">
-            <button class="alert" data-goto="pantry"><span class="alert__stripe s-chili" aria-hidden="true"></span><div class="alert__body"><div class="alert__name">Baby spinach</div><div class="alert__meta"><span class="alert__loc">Fridge</span> · 1 bag</div></div><span class="alert__badge b-chili">Use now</span></button>
-            <button class="alert" data-goto="pantry"><span class="alert__stripe s-amber" aria-hidden="true"></span><div class="alert__body"><div class="alert__name">Whole milk</div><div class="alert__meta"><span class="alert__loc">Fridge</span> · 1 gal</div></div><span class="alert__badge b-amber">2 days left</span></button>
-            <button class="alert" data-goto="pantry"><span class="alert__stripe s-chili" aria-hidden="true"></span><div class="alert__body"><div class="alert__name">Large eggs</div><div class="alert__meta"><span class="alert__loc">Fridge</span> · 2 ct</div></div><span class="alert__badge b-chili">Low stock</span></button>
-            <button class="alert" data-goto="pantry"><span class="alert__stripe s-amber" aria-hidden="true"></span><div class="alert__body"><div class="alert__name">Greek yogurt</div><div class="alert__meta"><span class="alert__loc">Fridge</span> · 3 cups</div></div><span class="alert__badge b-amber">3 days left</span></button>
-          </div>
+          <div class="alerts" id="homeNeedsList"></div>
         </section>
 
         <section aria-label="Shopping list">
@@ -657,6 +660,16 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="prompt-scrim" id="promptScrim"></div>
+    <div class="prompt-card" id="promptCard" role="dialog" aria-modal="true" aria-labelledby="promptTitle">
+      <div class="prompt-card__title" id="promptTitle">Add</div>
+      <input class="input" id="promptInput" placeholder="">
+      <div class="prompt-card__row">
+        <button class="btn-ghost" id="promptCancel" type="button">Cancel</button>
+        <button class="btn-primary" id="promptOk" type="button">Add</button>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -668,6 +681,36 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1900);
   }
+
+  // Lightweight in-page replacement for window.prompt() — native browser dialogs
+  // are blocked inside the sandboxed artifact frame, so this renders its own
+  // small centered card instead. Stacks above the bottom sheet (z-index 90).
+  var promptCb = null;
+  function showPromptModal(title, placeholder, cb) {
+    promptCb = cb;
+    document.getElementById('promptTitle').textContent = title;
+    var input = document.getElementById('promptInput');
+    input.placeholder = placeholder || '';
+    input.value = '';
+    document.getElementById('promptScrim').classList.add('show');
+    document.getElementById('promptCard').classList.add('show');
+    setTimeout(function () { input.focus(); }, 50);
+  }
+  function closePromptModal() {
+    document.getElementById('promptScrim').classList.remove('show');
+    document.getElementById('promptCard').classList.remove('show');
+    promptCb = null;
+  }
+  function submitPromptModal() {
+    var val = document.getElementById('promptInput').value.trim();
+    var cb = promptCb;
+    closePromptModal();
+    if (val && cb) cb(val);
+  }
+  document.getElementById('promptCancel').addEventListener('click', closePromptModal);
+  document.getElementById('promptScrim').addEventListener('click', closePromptModal);
+  document.getElementById('promptOk').addEventListener('click', submitPromptModal);
+  document.getElementById('promptInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitPromptModal(); } });
 
   /* ---------------- Navigation ---------------- */
   function go(screen) {
@@ -694,10 +737,29 @@
     if (detLow) { detLow2(detLow.getAttribute('data-detlow')); return; }
     if (e.target.closest('[data-detkeeps]')) { detToggleKeeps(); return; }
     if (e.target.closest('[data-detfav]')) { detToggleFav(); return; }
+    var detEdit = e.target.closest('[data-detedit]');
+    if (detEdit) { openItemEditSheet(+detEdit.getAttribute('data-detedit')); return; }
+    var eLocBtn = e.target.closest('#eLoc button');
+    if (eLocBtn) { eLocBtn.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('is-active', b === eLocBtn); }); return; }
     var storePick = e.target.closest('[data-storepick]');
-    if (storePick) { openStorePicker(storePick.getAttribute('data-storepick'), +storePick.getAttribute('data-idx')); return; }
+    if (storePick) {
+      if (storePick.getAttribute('data-storepick') === 'shop') commitShopDetailDraft();
+      openStorePicker(storePick.getAttribute('data-storepick'), +storePick.getAttribute('data-idx'));
+      return;
+    }
     var whoPick = e.target.closest('[data-whopick]');
-    if (whoPick) { openFamilyPicker(+whoPick.getAttribute('data-whopick')); return; }
+    if (whoPick) { openFamilyPicker('pantry', +whoPick.getAttribute('data-whopick')); return; }
+    var whoPickShop = e.target.closest('[data-whopickshop]');
+    if (whoPickShop) { commitShopDetailDraft(); openFamilyPicker('shop', +whoPickShop.getAttribute('data-whopickshop')); return; }
+    if (e.target.closest('[data-addfamily]')) {
+      showPromptModal('New family member', 'e.g. Grandma', function (name) {
+        if (FAMILY.indexOf(name) === -1) FAMILY.splice(FAMILY.length - 1, 0, name);
+        syncFamilyHeader();
+        openFamilyPicker(familyPickerCtx.kind, familyPickerCtx.idx);
+        showToast('Added ' + name);
+      });
+      return;
+    }
     if (e.target.closest('[data-managestores]')) { openStoreManager(); return; }
     if (e.target.closest('[data-storeadd]')) { addStore(); return; }
     var stRemove = e.target.closest('[data-storeremove]');
@@ -948,6 +1010,28 @@
   }
 
   // Keep the Home screen's Overview tiles and amber alert banner in sync with real pantry/shopping data
+  function renderHomeNeeds() {
+    var el = document.getElementById('homeNeedsList'); if (!el) return;
+    var withIdx = PANTRY.map(function (it, i) { return { it: it, i: i, st: statusOf(it) }; });
+    var needs = withIdx.filter(function (o) { return o.st.key === 'expired' || o.st.key === 'expiring' || isLow(o.it); });
+    needs.sort(function (a, b) {
+      var rank = function (o) { return o.st.key === 'expired' ? 0 : o.st.key === 'expiring' ? 1 : 2; };
+      var ra = rank(a), rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      if (ra === 1) return a.it.days - b.it.days;
+      return 0;
+    });
+    needs = needs.slice(0, 6);
+    if (!needs.length) { el.innerHTML = '<div class="empty">Nothing needs attention right now.</div>'; return; }
+    el.innerHTML = needs.map(function (o) {
+      var it = o.it, st = o.st;
+      var badge = (st.key === 'fresh' || st.key === 'keeps') ? '<span class="alert__badge b-chili">Low stock</span>' : '<span class="alert__badge b-' + st.cls + '">' + st.label + '</span>';
+      var stripeCls = st.key === 'expiring' ? 's-amber' : 's-chili';
+      return '<button class="alert" data-item="' + o.i + '"><span class="alert__stripe ' + stripeCls + '" aria-hidden="true"></span>' +
+        '<div class="alert__body"><div class="alert__name">' + esc(it.name) + '</div><div class="alert__meta"><span class="alert__loc">' + it.loc + '</span> &middot; ' + it.count + ' ' + esc(it.unit) + '</div></div>' +
+        badge + '</button>';
+    }).join('');
+  }
   function syncHomeKPIs() {
     // Each tile counts items independently by its own characteristic — an item that's both
     // expiring soon AND low stock (e.g. milk with 2 days left and only 1 of 2 left) counts in
@@ -979,6 +1063,7 @@
       bar.style.display = needsAttention > 0 ? '' : 'none';
     }
     if (typeof renderByStore === 'function') renderByStore();
+    renderHomeNeeds();
   }
 
   function stepItem(dir, idx) {
@@ -1222,6 +1307,7 @@
       '<div class="det-hero">' +
         '<span class="pchip" style="width:52px;height:52px;flex:0 0 52px;font-size:38px;">' + foodEmoji(it) + '</span>' +
         '<div style="flex:1 1 auto;min-width:0"><div class="det-name">' + esc(it.name) + '</div><div class="det-meta">' + (it.brand ? esc(it.brand) : (CATLABEL[it.cat] || 'Other')) + '</div></div>' +
+        '<button class="icon-btn" data-detedit="' + idx + '" aria-label="Edit item details"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>' +
         '<button class="star' + (it.fav ? ' on' : '') + '" data-detfav aria-label="Save as a usual" aria-pressed="' + (it.fav ? 'true' : 'false') + '"><svg viewBox="0 0 24 24" fill="' + (it.fav ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 17.8 6.7 20.4l1-5.8L3.5 9.5l5.9-.9L12 3Z"/></svg></button>' +
       '</div>' +
       '<div class="det-badges"><span class="alert__badge b-' + st.cls + '" title="' + statusTip(st.key) + '">' + st.label + '</span>' +
@@ -1242,6 +1328,29 @@
         '<div class="det-card__hint">For honey, vinegar, condiments and the like. When on, we won&rsquo;t flag it as expired or include it in urgency alerts.</div></div>' +
       '<button class="fav-btn' + (it.fav ? ' on' : '') + '" data-detfav>' + (it.fav ? '★ Saved as a usual' : '☆ Save as a usual') + '</button>' +
       '<button class="btn-primary" data-shopfrom="' + idx + '">Add to shopping list</button>';
+  }
+  function openItemEditSheet(idx) {
+    currentItemIdx = idx;
+    var it = PANTRY[idx];
+    var expIso = it.keeps ? '' : new Date(BASE.getTime() + it.days * 86400000).toISOString().slice(0, 10);
+    sheetTitle.textContent = 'Edit ' + it.name;
+    sheetBody.innerHTML =
+      '<form id="itemEditForm" data-edidx="' + idx + '">' +
+        '<div class="field"><label class="field__label" for="eName">Item name</label><input class="input" id="eName" value="' + it.name.replace(/"/g, '&quot;') + '" required></div>' +
+        '<div class="field"><label class="field__label" for="eCat">Category</label><select class="input" id="eCat"><option value="produce"' + (it.cat === 'produce' ? ' selected' : '') + '>Produce</option><option value="dairy"' + (it.cat === 'dairy' ? ' selected' : '') + '>Dairy</option><option value="meat"' + (it.cat === 'meat' ? ' selected' : '') + '>Meat &amp; seafood</option><option value="grain"' + (it.cat === 'grain' ? ' selected' : '') + '>Grains &amp; bakery</option><option value="other"' + (it.cat === 'other' ? ' selected' : '') + '>Other</option></select></div>' +
+        '<div class="field" id="eOtherWrap" style="display:' + (it.cat === 'other' ? '' : 'none') + '"><label class="field__label" for="eOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="eOther" placeholder="e.g. pet supplies" value="' + esc(it.otherNote || '') + '"></div>' +
+        '<div class="field"><label class="field__label">Storage location</label><div class="seg seg--wrap" id="eLoc">' + LOCS.map(function (l) { return '<button type="button" class="' + (l === it.loc ? 'is-active' : '') + '" data-v="' + l + '">' + l + '</button>'; }).join('') + '</div></div>' +
+        '<div class="row2">' +
+          '<div class="field"><label class="field__label" for="eExp">Expiration date</label><input class="input" id="eExp" type="date" value="' + expIso + '"' + (it.keeps ? ' disabled' : '') + '></div>' +
+          '<div class="field"><label class="field__label" for="ePrice">Price <span class="opt">(optional)</span></label><input class="input" id="ePrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (it.price ? it.price : '') + '"></div>' +
+        '</div>' +
+        '<div class="row2">' +
+          '<div class="field"><label class="field__label" for="eBrand">Brand <span class="opt">(optional)</span></label><input class="input" id="eBrand" value="' + esc(it.brand || '') + '"></div>' +
+          '<div class="field"><label class="field__label" for="eSize">Size <span class="opt">(optional)</span></label><input class="input" id="eSize" value="' + esc(it.size || '') + '"></div>' +
+        '</div>' +
+        '<button class="btn-primary" type="submit">Save changes</button>' +
+      '</form>';
+    scrim.classList.add('show'); sheet.classList.add('show');
   }
   function detStep2(dir) { var it = PANTRY[currentItemIdx]; it.count = Math.max(0, it.count + (dir === 'inc' ? 1 : -1)); refreshItemSheet(); }
   function detLow2(dir) { var it = PANTRY[currentItemIdx]; it.lowAt = Math.max(1, it.lowAt + (dir === 'inc' ? 1 : -1)); refreshItemSheet(); }
@@ -1285,11 +1394,20 @@
 
   // ---- Family member tags (optional) ----
   var FAMILY = ['Ayana', 'Husband', 'Twin 1', 'Twin 2', 'Shared'];
-  function openFamilyPicker(idx) {
+  function familyMemberCount() { return FAMILY.filter(function (m) { return m !== 'Shared'; }).length; }
+  function syncFamilyHeader() {
+    var el = document.getElementById('familyMemberCount');
+    if (el) el.textContent = familyMemberCount() + (familyMemberCount() === 1 ? ' member' : ' members');
+  }
+  var familyPickerCtx = { kind: 'pantry', idx: 0 };
+  function openFamilyPicker(kind, idx) {
+    familyPickerCtx = { kind: kind, idx: idx };
+    var current = kind === 'pantry' ? (PANTRY[idx].who || '') : (SHOP[idx].who || '');
     var opts = [{ value: '', label: 'Anyone (no tag)' }].concat(FAMILY.map(function (m) { return { value: m, label: m }; }));
-    openChoiceSheet('Who is this for?', opts, PANTRY[idx].who || '', function (v) {
-      PANTRY[idx].who = v; syncFavorite(PANTRY[idx]); renderPantry(); renderUsuals(); openItemSheet(idx);
-    });
+    openChoiceSheet('Who is this for?', opts, current, function (v) {
+      if (kind === 'pantry') { PANTRY[idx].who = v; syncFavorite(PANTRY[idx]); renderPantry(); renderUsuals(); openItemSheet(idx); }
+      else { SHOP[idx].who = v; renderShopping(); openShopItemSheet(idx); }
+    }, '<button class="btn-ghost" data-addfamily>&#65291; Add a family member</button>');
   }
 
   // ---- Store management (add / rename / recolor / remove) ----
@@ -1394,6 +1512,7 @@
     showToast('Added ' + f.name + ' to shopping list');
   }
   renderStoreChips(); renderByStore();
+  syncFamilyHeader();
 
   /* ---------------- Shopping list ---------------- */
   var SHOP = [
@@ -1486,17 +1605,27 @@
     currentItemIdx = null;
     var s = SHOP[idx]; if (!s) return;
     var st = storeById(s.store);
+    var qtyMatch = s.qty.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+    var qtyNum = qtyMatch ? qtyMatch[1] : '1';
+    var qtyUnit = qtyMatch ? qtyMatch[2] : s.qty;
     sheetTitle.textContent = s.name;
     sheetBody.innerHTML =
       '<form id="shopDetailForm" data-shopidx="' + idx + '">' +
         '<div class="field"><label class="field__label" for="sdName">Item</label><input class="input" id="sdName" value="' + s.name.replace(/"/g, '&quot;') + '" required></div>' +
-        '<div class="row2"><div class="field"><label class="field__label" for="sdQty">Quantity</label><input class="input" id="sdQty" value="' + s.qty.replace(/"/g, '&quot;') + '"></div>' +
-        '<div class="field"><label class="field__label" for="sdPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sdPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (s.price ? s.price : '') + '"></div></div>' +
+        '<div class="field"><label class="field__label">Quantity</label><div style="display:flex;align-items:center;gap:10px">' +
+          '<span class="stepper" data-sdqtyval="' + qtyNum + '"><button type="button" data-sdqtystep="dec">&minus;</button><span class="stepper__n" id="sdQtyNum">' + qtyNum + '</span><button type="button" data-sdqtystep="inc">+</button></span>' +
+          '<input class="input" id="sdQtyUnit" style="flex:1 1 auto" placeholder="unit (bag, gal, ct…)" value="' + esc(qtyUnit) + '">' +
+        '</div></div>' +
+        '<div class="field"><label class="field__label" for="sdPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sdPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (s.price ? s.price : '') + '"></div>' +
         '<div class="field"><label class="field__label" for="sdCat">Aisle</label><select class="input" id="sdCat">' + SHOP_CATS.map(function (c) { return '<option' + (c === s.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" id="sdOtherWrap" style="display:' + (s.cat === 'Other' ? '' : 'none') + '"><label class="field__label" for="sdOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sdOther" placeholder="e.g. pet supplies" value="' + esc(s.otherNote || '') + '"></div>' +
         '<div class="det-info__row"><span class="det-info__k">Store</span>' +
           '<button class="det-store" type="button" data-storepick="shop" data-idx="' + idx + '">' +
             (st ? storeLogo(st.id, 18) + '<span>' + st.name + '</span>' : '<span class="det-anyone">Set store</span>') +
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
+        '<div class="det-info__row"><span class="det-info__k">For <span class="opt">(optional)</span></span>' +
+          '<button class="det-store" type="button" data-whopickshop="' + idx + '">' +
+            (s.who ? '<span>' + esc(s.who) + '</span>' : '<span class="det-anyone">Anyone</span>') +
             '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
         '<div class="field__row"><label class="field__label" for="sdFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch' + (favContains(s.name) ? ' on' : '') + '" id="sdFav" role="switch" aria-checked="' + (favContains(s.name) ? 'true' : 'false') + '"></button></div>' +
         '<button class="btn-primary" type="submit">Save changes</button>' +
@@ -1505,6 +1634,27 @@
     scrim.classList.add('show'); sheet.classList.add('show');
   }
   function favContains(name) { return FAVORITES.some(function (f) { return f.name.toLowerCase() === name.toLowerCase(); }); }
+  // Opening the store/family sub-picker from inside the shop item detail form fully
+  // re-renders that form afterward — commit any in-progress (unsaved) edits first so
+  // they aren't silently lost when the sheet rebuilds from SHOP[idx].
+  function commitShopDetailDraft() {
+    var form = document.getElementById('shopDetailForm'); if (!form) return;
+    var idx = +form.getAttribute('data-shopidx');
+    var sd = SHOP[idx]; if (!sd) return;
+    var nameEl = document.getElementById('sdName');
+    if (nameEl && nameEl.value.trim()) sd.name = nameEl.value.trim();
+    var qtyNumEl = document.getElementById('sdQtyNum'), qtyUnitEl = document.getElementById('sdQtyUnit');
+    if (qtyNumEl) { var unit = qtyUnitEl ? qtyUnitEl.value.trim() : ''; sd.qty = unit ? (qtyNumEl.textContent.trim() + ' ' + unit) : qtyNumEl.textContent.trim(); }
+    var priceEl = document.getElementById('sdPrice');
+    if (priceEl) { var pv = parseFloat(priceEl.value); sd.price = (!isNaN(pv) && pv >= 0) ? pv : 0; }
+    var catEl = document.getElementById('sdCat');
+    if (catEl) {
+      sd.cat = catEl.value;
+      var otherEl = document.getElementById('sdOther');
+      if (catEl.value === 'Other' && otherEl && otherEl.value.trim()) sd.otherNote = otherEl.value.trim();
+      else delete sd.otherNote;
+    }
+  }
   function removeShopItem(i) {
     var s = SHOP[i]; if (!s) return;
     SHOP.splice(i, 1);
@@ -1535,6 +1685,7 @@
         '<div class="field"><label class="field__label" for="sCat">Aisle</label><select class="input" id="sCat">' + SHOP_CATS.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" id="sOtherWrap" style="display:none"><label class="field__label" for="sOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sOther" placeholder="e.g. pet supplies"></div>' +
         '<div class="field"><label class="field__label" for="sStore">Preferred store</label><select class="input" id="sStore" data-storeselect>' + storeSelectOptionsHTML(preStore, false) + '</select></div>' +
+        '<div class="field"><label class="field__label" for="sWho">For <span class="opt">(optional)</span></label><select class="input" id="sWho"><option value="">Anyone</option>' + FAMILY.map(function (m) { return '<option value="' + esc(m) + '">' + esc(m) + '</option>'; }).join('') + '</select></div>' +
         '<div class="field__row"><label class="field__label" for="sFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch" id="sFav" role="switch" aria-checked="false"></button></div>' +
         '<button class="btn-primary" type="submit">Add to list</button>' +
       '</form>';
@@ -1577,23 +1728,35 @@
   document.addEventListener('click', function (e) {
     var rm = e.target.closest('[data-shopremove]');
     if (rm) { removeShopItem(+rm.getAttribute('data-shopremove')); return; }
+    var qtyStep = e.target.closest('[data-sdqtystep]');
+    if (qtyStep) {
+      var wrap = qtyStep.closest('[data-sdqtyval]');
+      var cur = parseFloat(wrap.getAttribute('data-sdqtyval')) || 0;
+      cur = Math.max(0, cur + (qtyStep.getAttribute('data-sdqtystep') === 'inc' ? 1 : -1));
+      wrap.setAttribute('data-sdqtyval', cur);
+      wrap.querySelector('#sdQtyNum').textContent = cur;
+      return;
+    }
   });
   document.addEventListener('change', function (e) {
     if (e.target.id === 'mCat') { document.getElementById('mOtherWrap').style.display = e.target.value === 'other' ? '' : 'none'; }
+    if (e.target.id === 'eCat') { document.getElementById('eOtherWrap').style.display = e.target.value === 'other' ? '' : 'none'; }
     if (e.target.id === 'sCat') { document.getElementById('sOtherWrap').style.display = e.target.value === 'Other' ? '' : 'none'; }
     if (e.target.id === 'sdCat') { document.getElementById('sdOtherWrap').style.display = e.target.value === 'Other' ? '' : 'none'; }
     if (e.target.hasAttribute && e.target.hasAttribute('data-storeselect') && e.target.value === '__new__') {
-      var name = window.prompt('New store name:');
-      if (name && name.trim()) {
+      var selectEl = e.target;
+      var prevVal = selectEl.getAttribute('data-prevvalue') || '';
+      selectEl.value = prevVal;
+      showPromptModal('New store name', 'e.g. Trader Joe’s', function (name) {
         var id = 'store' + (storeSeq++);
-        STORES.push({ id: id, name: name.trim(), color: STORE_SWATCHES[STORES.length % STORE_SWATCHES.length] });
+        STORES.push({ id: id, name: name, color: STORE_SWATCHES[STORES.length % STORE_SWATCHES.length] });
         renderStoreChips();
-        var opt = document.createElement('option'); opt.value = id; opt.textContent = name.trim();
-        e.target.insertBefore(opt, e.target.lastElementChild);
-        e.target.value = id;
-      } else {
-        e.target.value = e.target.getAttribute('data-prevvalue') || '';
-      }
+        var opt = document.createElement('option'); opt.value = id; opt.textContent = name;
+        selectEl.insertBefore(opt, selectEl.lastElementChild);
+        selectEl.value = id;
+        selectEl.setAttribute('data-prevvalue', id);
+        showToast('Added ' + name + ' to your stores');
+      });
     }
     if (e.target.tagName === 'SELECT' && e.target.value !== '__new__') e.target.setAttribute('data-prevvalue', e.target.value);
   });
@@ -1607,12 +1770,40 @@
       var sStoreVal = document.getElementById('sStore').value;
       var sOtherVal = document.getElementById('sOther').value.trim();
       var sFavOn = document.getElementById('sFav').classList.contains('on');
-      var shopRec = { name: sn, qty: document.getElementById('sQty').value.trim() || '1', cat: sCatVal, tag: null, price: (!isNaN(sPriceVal) && sPriceVal >= 0) ? sPriceVal : 0, store: sStoreVal, checked: false };
+      var shopRec = { name: sn, qty: document.getElementById('sQty').value.trim() || '1', cat: sCatVal, tag: null, price: (!isNaN(sPriceVal) && sPriceVal >= 0) ? sPriceVal : 0, store: sStoreVal, who: document.getElementById('sWho').value, checked: false };
       if (sCatVal === 'Other' && sOtherVal) shopRec.otherNote = sOtherVal;
       SHOP.push(shopRec);
-      if (sFavOn) syncFavorite({ name: sn, brand: '', size: shopRec.qty, cat: shopCatToPantryCat(sCatVal), store: sStoreVal, price: shopRec.price, who: '', fav: true });
+      if (sFavOn) syncFavorite({ name: sn, brand: '', size: shopRec.qty, cat: shopCatToPantryCat(sCatVal), store: sStoreVal, price: shopRec.price, who: shopRec.who || '', fav: true });
       renderUsuals();
       closeSheet(); renderShopping(); showToast('Added ' + sn + ' to shopping list');
+      return;
+    }
+    if (e.target.id === 'itemEditForm') {
+      e.preventDefault();
+      var eIdx = +e.target.getAttribute('data-edidx');
+      var eit = PANTRY[eIdx]; if (!eit) { closeSheet(); return; }
+      var eName = document.getElementById('eName').value.trim();
+      if (!eName) { document.getElementById('eName').focus(); return; }
+      eit.name = eName;
+      eit.cat = document.getElementById('eCat').value;
+      var eOtherVal = document.getElementById('eOther').value.trim();
+      if (eit.cat === 'other' && eOtherVal) eit.otherNote = eOtherVal; else delete eit.otherNote;
+      var eLocActive = document.querySelector('#eLoc .is-active');
+      if (eLocActive) eit.loc = eLocActive.getAttribute('data-v');
+      if (!eit.keeps) {
+        var eExpVal = document.getElementById('eExp').value;
+        if (eExpVal) {
+          var ePicked = new Date(eExpVal + 'T00:00:00');
+          eit.days = Math.round((ePicked - BASE) / 86400000);
+        }
+      }
+      var ePriceVal = parseFloat(document.getElementById('ePrice').value);
+      eit.price = (!isNaN(ePriceVal) && ePriceVal >= 0) ? ePriceVal : 0;
+      eit.brand = document.getElementById('eBrand').value.trim();
+      eit.size = document.getElementById('eSize').value.trim();
+      renderPantry();
+      openItemSheet(eIdx);
+      showToast('Saved changes to ' + eit.name);
       return;
     }
     if (e.target.id === 'shopDetailForm') {
@@ -1626,11 +1817,13 @@
       var sdOtherVal = document.getElementById('sdOther').value.trim();
       var sdFavOn = document.getElementById('sdFav').classList.contains('on');
       sd.name = sdName;
-      sd.qty = document.getElementById('sdQty').value.trim() || sd.qty;
+      var sdQtyNum = document.getElementById('sdQtyNum').textContent.trim();
+      var sdQtyUnit = document.getElementById('sdQtyUnit').value.trim();
+      sd.qty = sdQtyUnit ? (sdQtyNum + ' ' + sdQtyUnit) : sdQtyNum;
       sd.cat = sdCatVal;
       sd.price = (!isNaN(sdPriceVal) && sdPriceVal >= 0) ? sdPriceVal : 0;
       if (sdCatVal === 'Other' && sdOtherVal) sd.otherNote = sdOtherVal; else delete sd.otherNote;
-      syncFavorite({ name: sd.name, brand: '', size: sd.qty, cat: shopCatToPantryCat(sdCatVal), store: sd.store, price: sd.price, who: '', fav: sdFavOn });
+      syncFavorite({ name: sd.name, brand: '', size: sd.qty, cat: shopCatToPantryCat(sdCatVal), store: sd.store, price: sd.price, who: sd.who || '', fav: sdFavOn });
       closeSheet(); renderShopping(); renderUsuals();
       showToast('Saved changes to ' + sd.name);
       return;

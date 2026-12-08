@@ -36,6 +36,11 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - Usual-star indicator now also shows on Shop "My List" rows, not just Pantry
 - Fixed a serious bug caught before shipping: a `SHOP.some(...)` check added inside `renderByStore()` ran before `SHOP` itself was assigned later in the script, throwing on every call — as an uncaught top-level exception this would have silently blocked every `submit`/`change` handler registered after it from ever working. Guarded the same way other early-render code in the file already does.
 - Confirmed via reproduction, not a code bug: the "cheese not under Kroger" and "cereal/Twin 2 not in By Store" reports — both scenarios worked correctly when rebuilt step by step; most likely cause was viewing a stale/pinned artifact link
+- Shop screen's two-level toggle (My List/By Store, then a nested Store/Person sub-toggle) collapsed into one row: **List | Store | Person | Aisle** — Aisle is new, browsing usuals by category
+- Stores and categories/aisles default to **alphabetical order** everywhere listed (dropdowns, chips, Group-by headers), with "Other" always pinned last
+- Newly added pantry items now surface immediately — adding switches Pantry's sort to "Last added" so it's visible at the top instead of possibly many screens down an expiry-sorted list (root cause of "I don't see water on the list")
+- Profile: each family member shows their usual count; clicking a name (not the X) opens a detail sheet — editable name (rename cascades everywhere that name was tagged) plus the list of usuals tagged to them
+- Confirmed via reproduction, not a code bug: a usual tagged to Twin 2 does appear correctly under Shop → Person → Twin 2 — the real gap was that Profile had no per-person view at all until now
 
 ## Paused / deferred on purpose (explicitly set aside to revisit later)
 
@@ -43,7 +48,8 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - [ ] **Recipes screen** — currently a placeholder. Full build explicitly deprioritized in favor of fixing dashboard order first; now unblocked, not yet started.
 - [ ] **Full data-persistence rebuild** — move Pantry, Shopping List, Usuals, Stores, and Family from in-page JS arrays to the Artifact's shared `db` capability, so data is real, persistent, and shared live between Ayana and her husband (not per-browser-tab). Needs: declare `db` + `user` capabilities, write rules allowing both of them to read/write shared docs, migrate every render/mutation function from array access to `db` get/set/query, and a one-time decision on whether write access requires being signed in + granted Contributor access on the artifact, or is opened up to anyone with the link.
 - [ ] **Real account behind "AG"** — Profile screen exists now, but it's explicitly a placeholder (no sign-in, no email, nothing backing it beyond this app's own data). Revisit once/if that's wanted.
-- [ ] **Shop "My List" filtered/grouped by person** — By Store/By Person dimension toggle currently only applies to the *usuals* browser; the actual shopping list (My List, with its existing Group by Aisle/Store) doesn't yet have a Group by Person option. Flagged as a possible want ("Shop - should also be filtered by person?") but not yet built for My List specifically.
+- [ ] **Shop "My List" filtered/grouped by person** — the Store/Person/Aisle dimensions currently only apply to the *usuals* browser (Shop → Store/Person/Aisle tabs); the actual shopping list (My List, with its existing Group by Aisle/Store) doesn't yet have a Group by Person option.
+- [ ] **BOOKMARKED, explicitly deferred by user: drag-and-drop custom ordering.** Default order is now alphabetical (Other/Stores/Aisles) or insertion-order (Family members), but the user wants to be able to drag-and-drop reorder any of these three lists into their own preferred order, overriding the default. For family members specifically, this needs to be reachable from the Profile screen. User said "we will need to tackle that one soon" — flagged as a near-term priority, not a someday-maybe.
 
 ## New tweaks to triage
 

@@ -394,6 +394,7 @@
   .usual__sub { font-size: 12px; color: var(--ink-soft); }
   .usual__add { flex: 0 0 auto; background: var(--sage-tint); color: var(--forest); border: 0; border-radius: 20px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
   .usual__add:active { transform: scale(.95); }
+  .usual__right { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
   .whotag { font-size: 10px; font-weight: 700; letter-spacing: .2px; padding: 2px 7px; border-radius: 20px; background: var(--sage-tint); color: var(--forest); vertical-align: middle; }
 
   /* ---------- Favorite button (item detail) ---------- */
@@ -613,8 +614,22 @@
         </div>
       </header>
       <main class="content">
-        <div class="sl-summary" id="slSummary"></div>
-        <div id="shopList"></div>
+        <div class="seg" id="shopModeSeg" style="margin-bottom:12px">
+          <button type="button" class="is-active" data-shopmode="list">My list</button>
+          <button type="button" data-shopmode="bystore">By store</button>
+        </div>
+        <div id="shopModeList">
+          <div class="sl-summary" id="slSummary"></div>
+          <div id="shopList"></div>
+        </div>
+        <div id="shopModeByStore" style="display:none">
+          <div class="filterbar" style="position:static;background:none;margin:0 0 12px;padding:0">
+            <div class="chipscroll" id="storeChipScroll">
+              <div class="statuschips" id="storeChips"></div>
+            </div>
+          </div>
+          <div id="byStoreList"></div>
+        </div>
       </main>
     </section>
 
@@ -687,6 +702,23 @@
     if (e.target.closest('[data-storedone]')) { closeSheet(); return; }
     var usual = e.target.closest('[data-usual]');
     if (usual) { addUsual(+usual.getAttribute('data-usual')); return; }
+    var usualShop = e.target.closest('[data-usualshop]');
+    if (usualShop) { shopAddFromUsual(+usualShop.getAttribute('data-usualshop')); return; }
+    var storeFilterBtn = e.target.closest('[data-storefilter]');
+    if (storeFilterBtn) {
+      usualsStoreFilter = storeFilterBtn.getAttribute('data-storefilter');
+      renderStoreChips(); renderByStore();
+      return;
+    }
+    var shopModeBtn = e.target.closest('[data-shopmode]');
+    if (shopModeBtn) {
+      var mode = shopModeBtn.getAttribute('data-shopmode');
+      document.querySelectorAll('#shopModeSeg button').forEach(function (b) { b.classList.toggle('is-active', b === shopModeBtn); });
+      document.getElementById('shopModeList').style.display = mode === 'list' ? '' : 'none';
+      document.getElementById('shopModeByStore').style.display = mode === 'bystore' ? '' : 'none';
+      if (mode === 'bystore') { renderStoreChips(); renderByStore(); }
+      return;
+    }
     var gb = e.target.closest('[data-groupby]');
     if (gb) { shopGroupBy = gb.getAttribute('data-groupby'); renderShopping(); return; }
     var choice = e.target.closest('[data-choice]');
@@ -932,6 +964,7 @@
       document.getElementById('alertBarN').textContent = needsAttention === 1 ? 'Item' : 'Items';
       bar.style.display = needsAttention > 0 ? '' : 'none';
     }
+    if (typeof renderByStore === 'function') renderByStore();
   }
 
   function stepItem(dir, idx) {
@@ -962,7 +995,7 @@
     if (e.target.id === 'detNotes' && currentItemIdx != null) PANTRY[currentItemIdx].notes = e.target.value;
     if (e.target.hasAttribute && e.target.hasAttribute('data-storename')) {
       var i = +e.target.getAttribute('data-storename');
-      if (STORES[i]) { STORES[i].name = e.target.value; renderShopping(); renderUsuals(); }
+      if (STORES[i]) { STORES[i].name = e.target.value; renderShopping(); renderUsuals(); renderStoreChips(); }
     }
   });
   var SORT_OPTS = [
@@ -1247,12 +1280,12 @@
   function reRenderStoreManager() { sheetBody.innerHTML = storeManagerHTML(); }
   function addStore() {
     STORES.push({ id: 'store' + (storeSeq++), name: 'New store', color: STORE_SWATCHES[STORES.length % STORE_SWATCHES.length] });
-    reRenderStoreManager();
+    reRenderStoreManager(); renderStoreChips();
   }
   function cycleStoreColor(i) {
     var cur = STORE_SWATCHES.indexOf(STORES[i].color);
     STORES[i].color = STORE_SWATCHES[(cur + 1) % STORE_SWATCHES.length];
-    reRenderStoreManager(); renderShopping(); renderUsuals();
+    reRenderStoreManager(); renderShopping(); renderUsuals(); renderStoreChips();
   }
   function removeStore(i) {
     var id = STORES[i].id;
@@ -1260,7 +1293,8 @@
     SHOP.forEach(function (s) { if (s.store === id) s.store = ''; });
     FAVORITES.forEach(function (f) { if (f.store === id) f.store = ''; });
     STORES.splice(i, 1);
-    reRenderStoreManager(); renderShopping(); renderPantry(); renderUsuals();
+    if (usualsStoreFilter === id) usualsStoreFilter = 'all';
+    reRenderStoreManager(); renderShopping(); renderPantry(); renderUsuals(); renderStoreChips();
   }
 
   // "My usuals" — quick re-add from the personal library
@@ -1281,6 +1315,50 @@
     el.innerHTML = '<div class="section__head" style="margin:2px 2px 8px"><h2 class="section__title">My usuals</h2><span class="section__link" style="color:var(--ink-faint);cursor:default">Your saved products</span></div>' + rows;
   }
   renderUsuals();
+
+  // "By store" — browse usuals per store with live pantry status, for planning a trip
+  var usualsStoreFilter = 'all';
+  function liveStatusForUsual(name) {
+    var it = null;
+    for (var i = 0; i < PANTRY.length; i++) { if (PANTRY[i].name.toLowerCase() === name.toLowerCase()) { it = PANTRY[i]; break; } }
+    if (!it) return '<span class="alert__badge b-chili">Not in pantry</span>';
+    if (isLow(it)) return '<span class="alert__badge b-chili">Low &middot; ' + it.count + ' ' + esc(it.unit) + '</span>';
+    var st = statusOf(it);
+    return '<span class="alert__badge b-' + st.cls + '">' + st.label + '</span>';
+  }
+  function renderStoreChips() {
+    var el = document.getElementById('storeChips'); if (!el) return;
+    var hasUnassigned = FAVORITES.some(function (f) { return !f.store; });
+    var html = '<button class="schip' + (usualsStoreFilter === 'all' ? ' is-active' : '') + '" data-storefilter="all">All</button>';
+    STORES.forEach(function (s) {
+      html += '<button class="schip' + (usualsStoreFilter === s.id ? ' is-active' : '') + '" data-storefilter="' + s.id + '">' + esc(s.name) + '</button>';
+    });
+    if (hasUnassigned) html += '<button class="schip' + (usualsStoreFilter === '' ? ' is-active' : '') + '" data-storefilter="">Unassigned</button>';
+    el.innerHTML = html;
+  }
+  function renderByStore() {
+    var el = document.getElementById('byStoreList'); if (!el) return;
+    var rows = FAVORITES.map(function (f, i) { return { f: f, i: i }; })
+      .filter(function (o) { return usualsStoreFilter === 'all' || (o.f.store || '') === usualsStoreFilter; });
+    if (!rows.length) {
+      el.innerHTML = '<div class="empty">' + (FAVORITES.length ? 'No usuals saved for this store yet.' : 'No usuals saved yet — star an item from Pantry to add one.') + '</div>';
+      return;
+    }
+    el.innerHTML = rows.map(function (o) {
+      var f = o.f;
+      return '<div class="usual"><span class="usual__logo">' + (storeLogo(f.store, 34) || '<span class="storelogo" style="width:34px;height:34px;font-size:15px;background:var(--ink-faint)">&middot;</span>') + '</span>' +
+        '<span class="usual__body"><span class="usual__name">' + esc(f.name) + (f.who ? ' <span class="whotag">' + esc(f.who) + '</span>' : '') + '</span><span class="usual__sub">' + esc(f.brand || '') + (f.size ? ' &middot; ' + esc(f.size) : '') + '</span></span>' +
+        '<span class="usual__right">' + liveStatusForUsual(f.name) + '<button class="usual__add" data-usualshop="' + o.i + '">&#65291; Add</button></span></div>';
+    }).join('');
+  }
+  function shopAddFromUsual(i) {
+    var f = FAVORITES[i]; if (!f) return;
+    if (SHOP.some(function (s) { return s.name.toLowerCase() === f.name.toLowerCase(); })) { showToast(f.name + ' is already on your list'); return; }
+    SHOP.push({ name: f.name, qty: '1', cat: catToShop(f.cat), tag: null, price: f.price || 0, store: f.store || 'kroger', checked: false });
+    renderShopping();
+    showToast('Added ' + f.name + ' to shopping list');
+  }
+  renderStoreChips(); renderByStore();
 
   /* ---------------- Shopping list ---------------- */
   var SHOP = [

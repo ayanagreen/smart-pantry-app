@@ -403,6 +403,8 @@
   .usual { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 11px 13px; margin-bottom: 9px; box-shadow: var(--shadow); }
   .usual__body { flex: 1 1 auto; min-width: 0; }
   .usual__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .famdrag { flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center; color: var(--ink-faint); cursor: grab; touch-action: none; background: none; border: 0; padding: 0; }
+  .famrow--dragging { opacity: .6; box-shadow: var(--shadow-lift); }
   .usual__name { font-size: 14.5px; font-weight: 650; color: var(--ink); display: block; }
   .usual__sub { font-size: 12px; color: var(--ink-soft); }
   .usual__add { flex: 0 0 auto; background: var(--sage-tint); color: var(--forest); border: 0; border-radius: 20px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
@@ -867,7 +869,12 @@
     var slAdd = e.target.closest('[data-sladd]');
     if (slAdd) { shopAddSuggestion(+slAdd.getAttribute('data-sladd')); return; }
     if (e.target.closest('[data-slnew]')) { openShopAddSheet(); return; }
-    if (e.target.closest('[data-slnewstore]')) { openShopAddSheet(usualsDimension === 'store' && usualsStoreFilter !== 'all' && usualsStoreFilter !== '' ? usualsStoreFilter : null); return; }
+    if (e.target.closest('[data-slnewstore]')) {
+      var preStoreVal = (usualsDimension === 'store' && usualsStoreFilter !== 'all' && usualsStoreFilter !== '') ? usualsStoreFilter : null;
+      var preWhoVal = (usualsDimension === 'person' && usualsPersonFilter !== 'all' && usualsPersonFilter !== '') ? usualsPersonFilter : null;
+      openShopAddSheet(preStoreVal, preWhoVal);
+      return;
+    }
     var shopCheck = e.target.closest('[data-shopcheck]');
     if (shopCheck) { toggleShopItem(+shopCheck.getAttribute('data-shopcheck')); return; }
     var shopDetail = e.target.closest('[data-shopdetail]');
@@ -902,6 +909,40 @@
   }
   document.querySelectorAll('.js-theme').forEach(function (btn) { btn.addEventListener('click', function () { root.setAttribute('data-theme', isDark() ? 'light' : 'dark'); syncTheme(); }); });
   syncTheme();
+
+  // ---- Local persistence (same-browser only) ----
+  // Nothing here is shared between devices or people yet — this is a stopgap so
+  // reloading or a new published version doesn't silently wipe what you've
+  // added in THIS browser. Wrapped in try/catch: private browsing or blocked
+  // storage should degrade to "doesn't persist," never break the app.
+  var STATE_KEY = 'smartpantry_state_v1';
+  // The normal initial render pass (further down, interspersed with the seed
+  // data below) calls saveState() via the same hooks user actions use — which
+  // would overwrite any real saved data with fresh seed data before it's ever
+  // read back. Suppressed until the restore-from-localStorage step at the very
+  // end of the script explicitly turns it back on.
+  var SUPPRESS_SAVE = true;
+  function saveState() {
+    if (SUPPRESS_SAVE) return;
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify({
+        PANTRY: PANTRY,
+        SHOP: typeof SHOP !== 'undefined' ? SHOP : undefined,
+        FAVORITES: FAVORITES,
+        STORES: STORES,
+        FAMILY: typeof FAMILY !== 'undefined' ? FAMILY : undefined,
+        FAMILY_NAME: typeof FAMILY_NAME !== 'undefined' ? FAMILY_NAME : undefined,
+        storeSeq: storeSeq
+      }));
+    } catch (e) { /* storage unavailable — fail silently, in-memory state still works */ }
+  }
+  function loadSavedState() {
+    try {
+      var raw = localStorage.getItem(STATE_KEY);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) { return null; }
+  }
 
   /* ---------------- Pantry data ---------------- */
   // count = units currently in stock; lowAt = per-item low-stock threshold (editable later)
@@ -1142,6 +1183,7 @@
       bar.style.display = needsAttention > 0 ? '' : 'none';
     }
     if (typeof renderByStore === 'function') renderByStore();
+    saveState();
     renderHomeNeeds();
   }
 
@@ -1178,6 +1220,7 @@
     if (e.target.id === 'familyNameInput') {
       FAMILY_NAME = e.target.value || 'The Green Family';
       document.getElementById('familyNameLabel').textContent = FAMILY_NAME;
+      saveState();
     }
   });
   var SORT_OPTS = [
@@ -1496,13 +1539,15 @@
     var nameInput = document.getElementById('familyNameInput');
     if (nameInput && document.activeElement !== nameInput) nameInput.value = FAMILY_NAME;
     renderFamilyMembers();
+    saveState();
   }
   function renderFamilyMembers() {
     var el = document.getElementById('familyMembersList'); if (!el) return;
     el.innerHTML = FAMILY.map(function (m, i) {
       var protected_ = m === 'Shared';
       var usualCount = FAVORITES.filter(function (f) { return f.who === m; }).length;
-      return '<div class="usual" style="padding:11px 13px">' +
+      return '<div class="usual famrow" data-famrow="' + i + '" style="padding:11px 13px">' +
+        (protected_ ? '' : '<button class="famdrag" data-famdrag="' + i + '" aria-label="Drag to reorder ' + esc(m) + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></button>') +
         (protected_
           ? '<span class="usual__body"><span class="usual__name">' + esc(m) + ' <span class="opt">(tag, not a person)</span></span></span>'
           : '<button class="usual__main" data-familymember="' + i + '"><span class="usual__name">' + esc(m) + '</span><span class="usual__sub">' + usualCount + ' usual' + (usualCount === 1 ? '' : 's') + '</span></button>') +
@@ -1510,6 +1555,41 @@
       '</div>';
     }).join('');
   }
+  var famDragIdx = null;
+  function onFamDragMove(e) {
+    if (famDragIdx == null) return;
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#familyMembersList .famrow'));
+    var targetIdx = famDragIdx, minDist = Infinity;
+    rows.forEach(function (r) {
+      var idx = +r.getAttribute('data-famrow');
+      if (FAMILY[idx] === 'Shared') return;
+      var rect = r.getBoundingClientRect();
+      var dist = Math.abs(e.clientY - (rect.top + rect.height / 2));
+      if (dist < minDist) { minDist = dist; targetIdx = idx; }
+    });
+    if (targetIdx !== famDragIdx) {
+      var moved = FAMILY.splice(famDragIdx, 1)[0];
+      FAMILY.splice(targetIdx, 0, moved);
+      famDragIdx = targetIdx;
+      renderFamilyMembers();
+      var newRow = document.querySelector('#familyMembersList .famrow[data-famrow="' + targetIdx + '"]');
+      if (newRow) newRow.classList.add('famrow--dragging');
+    }
+  }
+  function onFamDragEnd() {
+    document.removeEventListener('pointermove', onFamDragMove);
+    document.removeEventListener('pointerup', onFamDragEnd);
+    document.querySelectorAll('.famrow--dragging').forEach(function (r) { r.classList.remove('famrow--dragging'); });
+    famDragIdx = null;
+    syncFamilyHeader();
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var handle = e.target.closest('[data-famdrag]'); if (!handle) return;
+    famDragIdx = +handle.getAttribute('data-famdrag');
+    var row = handle.closest('.famrow'); if (row) row.classList.add('famrow--dragging');
+    document.addEventListener('pointermove', onFamDragMove);
+    document.addEventListener('pointerup', onFamDragEnd);
+  });
   function removeFamilyMember(i) {
     var m = FAMILY[i]; if (!m || m === 'Shared') return;
     FAMILY.splice(i, 1);
@@ -1667,6 +1747,7 @@
   }
   function renderStoreChips() {
     var el = document.getElementById('storeChips'); if (!el) return;
+    saveState();
     if (usualsDimension === 'person') {
       var hasAnyone = FAVORITES.some(function (f) { return !f.who; });
       var phtml = '<button class="schip' + (usualsPersonFilter === 'all' ? ' is-active' : '') + '" data-personfilter="all">All</button>';
@@ -1890,7 +1971,7 @@
     renderShopping();
     showToast('Added ' + it.name + ' to shopping list');
   }
-  function openShopAddSheet(preStore) {
+  function openShopAddSheet(preStore, preWho) {
     currentItemIdx = null;
     sheetTitle.textContent = 'Add to shopping list';
     sheetBody.innerHTML =
@@ -1901,7 +1982,7 @@
         '<div class="field"><label class="field__label" for="sCat">Aisle</label><select class="input" id="sCat">' + SHOP_CATS.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" id="sOtherWrap" style="display:none"><label class="field__label" for="sOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sOther" placeholder="e.g. pet supplies"></div>' +
         '<div class="field"><label class="field__label" for="sStore">Preferred store</label><select class="input" id="sStore" data-storeselect>' + storeSelectOptionsHTML(preStore, false) + '</select></div>' +
-        '<div class="field"><label class="field__label" for="sWho">For <span class="opt">(optional)</span></label><select class="input" id="sWho" data-familyselect>' + familySelectOptionsHTML('') + '</select></div>' +
+        '<div class="field"><label class="field__label" for="sWho">For <span class="opt">(optional)</span></label><select class="input" id="sWho" data-familyselect>' + familySelectOptionsHTML(preWho || '') + '</select></div>' +
         '<div class="field__row"><label class="field__label" for="sFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch" id="sFav" role="switch" aria-checked="false"></button></div>' +
         '<button class="btn-primary" type="submit">Add to list</button>' +
       '</form>';
@@ -2117,6 +2198,35 @@
     if (whoVal) newItem.who = whoVal;
     addItems([newItem]);
   });
+
+  // Restore anything saved in this browser from an earlier visit, overriding
+  // the seed/demo data above. Runs last, after every array and render function
+  // exists, then forces one full re-render so the restored data actually shows.
+  (function () {
+    var saved = loadSavedState();
+    if (saved) {
+      if (saved.PANTRY) PANTRY = saved.PANTRY;
+      if (saved.SHOP) SHOP = saved.SHOP;
+      if (saved.FAVORITES) FAVORITES = saved.FAVORITES;
+      if (saved.STORES) STORES = saved.STORES;
+      if (saved.FAMILY) FAMILY = saved.FAMILY;
+      if (saved.FAMILY_NAME) FAMILY_NAME = saved.FAMILY_NAME;
+      if (typeof saved.storeSeq === 'number') storeSeq = saved.storeSeq;
+
+      document.querySelector('[data-count="all"]').textContent = PANTRY.length;
+      LOCS.forEach(function (loc) { document.querySelector('[data-count="' + loc + '"]').textContent = PANTRY.filter(function (x) { return x.loc === loc; }).length; });
+      renderPantry();
+      renderShopping();
+      renderUsuals();
+      renderStoreChips();
+      renderByStore();
+      syncFamilyHeader();
+    }
+    // Only now is it safe to let saveState() actually write — every render
+    // above (restored or still-seed data) has already happened.
+    SUPPRESS_SAVE = false;
+    saveState();
+  })();
 </script>
 </body>
 </html>

@@ -345,6 +345,7 @@
   .sl-bar > i { display: block; height: 100%; background: var(--forest); border-radius: 6px; transition: width .25s ease; }
   .sl-add { width: 100%; border: 1.5px dashed var(--line); background: none; color: var(--forest); border-radius: 12px; padding: 12px; font-weight: 650; font-size: 13.5px; cursor: pointer; margin-bottom: 10px; }
   .slitem { display: flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 9px; padding: 6px 10px 6px 6px; box-shadow: var(--shadow); }
+  .slcheck { flex: 0 0 auto; background: none; border: 0; cursor: pointer; padding: 6px 2px; display: flex; align-items: center; }
   .slitem__main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: 0; cursor: pointer; text-align: left; color: inherit; padding: 6px 4px; }
   .slitem__right { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
   .slstore { border: 0; background: none; cursor: pointer; padding: 2px; display: grid; place-items: center; border-radius: 50%; }
@@ -733,8 +734,10 @@
     if (slAdd) { shopAddSuggestion(+slAdd.getAttribute('data-sladd')); return; }
     if (e.target.closest('[data-slnew]')) { openShopAddSheet(); return; }
     if (e.target.closest('[data-slnewstore]')) { openShopAddSheet(usualsStoreFilter !== 'all' && usualsStoreFilter !== '' ? usualsStoreFilter : null); return; }
-    var sl = e.target.closest('.slitem');
-    if (sl) { toggleShopItem(+sl.getAttribute('data-i')); return; }
+    var shopCheck = e.target.closest('[data-shopcheck]');
+    if (shopCheck) { toggleShopItem(+shopCheck.getAttribute('data-shopcheck')); return; }
+    var shopDetail = e.target.closest('[data-shopdetail]');
+    if (shopDetail) { openShopItemSheet(+shopDetail.getAttribute('data-shopdetail')); return; }
     var method = e.target.closest('[data-method]');
     if (method) { openSheet(method.getAttribute('data-method')); return; }
     if (e.target.closest('#sheetClose') || e.target.closest('#scrim')) { closeSheet(); return; }
@@ -827,6 +830,12 @@
   var storeSeq = 1;
   var STORE_SWATCHES = ['#2E6CB6', '#6FA02C', '#1A6E4A', '#C0392B', '#E4A11B', '#8E5AB0', '#3E9C5B', '#C0603A'];
   function storeById(id) { for (var i = 0; i < STORES.length; i++) if (STORES[i].id === id) return STORES[i]; return null; }
+  function storeSelectOptionsHTML(selectedId, includeNoPreference) {
+    var html = includeNoPreference ? '<option value=""' + (!selectedId ? ' selected' : '') + '>No preference</option>' : '';
+    html += STORES.map(function (s) { return '<option value="' + s.id + '"' + (selectedId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
+    html += '<option value="__new__">&#65291; Add a new store&hellip;</option>';
+    return html;
+  }
   function storeLogo(id, size) {
     var s = storeById(id); if (!s) return '';
     var d = size || 22;
@@ -1116,7 +1125,7 @@
     }).join('');
     return '<div class="detected-head">Found <b>' + cfg.detected.length + (single ? '</b> item. Confirm to add it.' : '</b> items. Uncheck anything you don’t want.') + '</div>' +
       rows +
-      '<div class="field" style="margin-top:14px"><label class="field__label" for="dStore">Preferred store <span class="opt">(optional)</span></label><select class="input" id="dStore"><option value="">No preference</option>' + STORES.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field" style="margin-top:14px"><label class="field__label" for="dStore">Preferred store <span class="opt">(optional)</span></label><select class="input" id="dStore" data-storeselect>' + storeSelectOptionsHTML('', true) + '</select></div>' +
       '<div class="field__row"><label class="field__label" for="dFav" style="margin:0">Save these as usuals <span class="opt">(optional)</span></label><button type="button" class="switch" id="dFav" role="switch" aria-checked="false"></button></div>' +
       '<button class="btn-primary" data-addbtn>Add items</button>';
   }
@@ -1189,13 +1198,16 @@
     var sizeVal = (it.size ? esc(it.size) + ' · ' : '') + it.count + ' ' + esc(it.unit);
     var rows = [
       ['Category', CATLABEL[it.cat] || 'Other'],
+    ];
+    if (it.cat === 'other' && it.otherNote) rows.push(['Category details', esc(it.otherNote)]);
+    rows = rows.concat([
       ['Storage location', it.loc],
       ['Expiration date', it.keeps ? 'No expiry (keeps)' : fmtDate(it.days)],
       ['Date added', fmtDate(-it.bought)],
       ['Brand', it.brand ? esc(it.brand) : '—'],
       ['Size / quantity', sizeVal],
       ['Price', it.price ? money(it.price) : '—']
-    ];
+    ]);
     var info = rows.map(function (r) { return '<div class="det-info__row"><span class="det-info__k">' + r[0] + '</span><span class="det-info__v">' + r[1] + '</span></div>'; }).join('');
     info += '<div class="det-info__row"><span class="det-info__k">Store</span>' +
       '<button class="det-store" data-storepick="pantry" data-idx="' + idx + '">' +
@@ -1398,7 +1410,7 @@
     { name: 'Granola bars',   qty: '1 box',    cat: 'Snacks',  tag: 'auto', price: 4.49,  store: 'costco',  checked: false },
     { name: 'Apple juice',    qty: '1 carton', cat: 'Snacks',  tag: 'auto', price: 3.99,  store: 'costco',  checked: false }
   ];
-  var SHOP_CATS = ['Produce', 'Dairy', 'Bakery', 'Meat', 'Pantry', 'Snacks'];
+  var SHOP_CATS = ['Produce', 'Dairy', 'Bakery', 'Meat', 'Pantry', 'Snacks', 'Other'];
   var shopGroupBy = 'aisle';
   var slSummary = document.getElementById('slSummary');
   var shopListEl = document.getElementById('shopList');
@@ -1442,7 +1454,8 @@
         var tag = s.tag === 'auto' ? '<span class="tag tag--auto">Auto</span>'
                 : s.tag === 'low'  ? '<span class="tag tag--low">Low</span>' : '';
         html += '<div class="slitem' + (s.checked ? ' done' : '') + '" data-i="' + o.i + '">' +
-          '<button class="slitem__main"><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>' +
+          '<button class="slcheck" data-shopcheck="' + o.i + '" aria-label="' + (s.checked ? 'Mark not bought' : 'Mark bought') + '"><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span></button>' +
+          '<button class="slitem__main" data-shopdetail="' + o.i + '">' +
             '<span class="shopitem__body"><span class="shopitem__name">' + esc(s.name) + '</span><span class="shopitem__sub">' + esc(s.qty) + ' · ' + money(s.price) + '</span></span></button>' +
           '<div class="slitem__right">' + tag +
             '<button class="slstore" data-storepick="shop" data-idx="' + o.i + '" title="' + (st ? st.name : 'Set store') + '" aria-label="Store: ' + (st ? st.name : 'set store') + '">' + storeLogo(s.store, 24) + '</button>' +
@@ -1466,6 +1479,38 @@
     syncHomeKPIs();
   }
   function toggleShopItem(i) { SHOP[i].checked = !SHOP[i].checked; renderShopping(); }
+  function shopCatToPantryCat(cat) {
+    return cat === 'Produce' ? 'produce' : cat === 'Dairy' ? 'dairy' : cat === 'Meat' ? 'meat' : cat === 'Bakery' ? 'grain' : 'other';
+  }
+  function openShopItemSheet(idx) {
+    currentItemIdx = null;
+    var s = SHOP[idx]; if (!s) return;
+    var st = storeById(s.store);
+    sheetTitle.textContent = s.name;
+    sheetBody.innerHTML =
+      '<form id="shopDetailForm" data-shopidx="' + idx + '">' +
+        '<div class="field"><label class="field__label" for="sdName">Item</label><input class="input" id="sdName" value="' + s.name.replace(/"/g, '&quot;') + '" required></div>' +
+        '<div class="row2"><div class="field"><label class="field__label" for="sdQty">Quantity</label><input class="input" id="sdQty" value="' + s.qty.replace(/"/g, '&quot;') + '"></div>' +
+        '<div class="field"><label class="field__label" for="sdPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sdPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (s.price ? s.price : '') + '"></div></div>' +
+        '<div class="field"><label class="field__label" for="sdCat">Aisle</label><select class="input" id="sdCat">' + SHOP_CATS.map(function (c) { return '<option' + (c === s.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field" id="sdOtherWrap" style="display:' + (s.cat === 'Other' ? '' : 'none') + '"><label class="field__label" for="sdOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sdOther" placeholder="e.g. pet supplies" value="' + esc(s.otherNote || '') + '"></div>' +
+        '<div class="det-info__row"><span class="det-info__k">Store</span>' +
+          '<button class="det-store" type="button" data-storepick="shop" data-idx="' + idx + '">' +
+            (st ? storeLogo(st.id, 18) + '<span>' + st.name + '</span>' : '<span class="det-anyone">Set store</span>') +
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
+        '<div class="field__row"><label class="field__label" for="sdFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch' + (favContains(s.name) ? ' on' : '') + '" id="sdFav" role="switch" aria-checked="' + (favContains(s.name) ? 'true' : 'false') + '"></button></div>' +
+        '<button class="btn-primary" type="submit">Save changes</button>' +
+      '</form>' +
+      '<button class="btn-ghost" data-shopremove="' + idx + '" style="margin-top:10px;color:var(--chili)">Remove from list</button>';
+    scrim.classList.add('show'); sheet.classList.add('show');
+  }
+  function favContains(name) { return FAVORITES.some(function (f) { return f.name.toLowerCase() === name.toLowerCase(); }); }
+  function removeShopItem(i) {
+    var s = SHOP[i]; if (!s) return;
+    SHOP.splice(i, 1);
+    closeSheet(); renderShopping();
+    showToast('Removed ' + s.name + ' from your list');
+  }
   function shopAddSuggestion(pantryIdx) {
     var it = PANTRY[pantryIdx];
     SHOP.push({ name: it.name, qty: Math.max(it.lowAt, 1) + ' ' + it.unit, cat: catToShop(it.cat), tag: 'low', price: 0, store: it.store || 'kroger', checked: false });
@@ -1486,8 +1531,11 @@
       '<form id="shopForm" autocomplete="off">' +
         '<div class="field"><label class="field__label" for="sName">Item</label><input class="input" id="sName" placeholder="e.g. Paper towels" required></div>' +
         '<div class="row2"><div class="field"><label class="field__label" for="sQty">Quantity</label><input class="input" id="sQty" placeholder="1 pack" value="1"></div>' +
-        '<div class="field"><label class="field__label" for="sCat">Aisle</label><select class="input" id="sCat"><option>Produce</option><option>Dairy</option><option>Bakery</option><option>Meat</option><option>Pantry</option><option>Snacks</option></select></div></div>' +
-        '<div class="field"><label class="field__label" for="sStore">Preferred store</label><select class="input" id="sStore">' + STORES.map(function (s) { return '<option value="' + s.id + '"' + (preStore === s.id ? ' selected' : '') + '>' + s.name + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label class="field__label" for="sPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sPrice" type="number" step="0.01" min="0" placeholder="0.00"></div></div>' +
+        '<div class="field"><label class="field__label" for="sCat">Aisle</label><select class="input" id="sCat">' + SHOP_CATS.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field" id="sOtherWrap" style="display:none"><label class="field__label" for="sOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sOther" placeholder="e.g. pet supplies"></div>' +
+        '<div class="field"><label class="field__label" for="sStore">Preferred store</label><select class="input" id="sStore" data-storeselect>' + storeSelectOptionsHTML(preStore, false) + '</select></div>' +
+        '<div class="field__row"><label class="field__label" for="sFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch" id="sFav" role="switch" aria-checked="false"></button></div>' +
         '<button class="btn-primary" type="submit">Add to list</button>' +
       '</form>';
     scrim.classList.add('show'); sheet.classList.add('show');
@@ -1505,8 +1553,12 @@
         '</div>' +
         '<div class="field"><label class="field__label">Storage location</label><div class="seg seg--wrap" id="mLoc"><button type="button" class="is-active" data-v="Fridge">Fridge</button><button type="button" data-v="Freezer">Freezer</button><button type="button" data-v="Pantry">Pantry</button><button type="button" data-v="Cabinet">Cabinet</button></div></div>' +
         '<div class="field"><label class="field__label" for="mCat">Category</label><select class="input" id="mCat"><option value="produce">Produce</option><option value="dairy">Dairy</option><option value="meat">Meat &amp; seafood</option><option value="grain">Grains &amp; bakery</option><option value="other">Other</option></select></div>' +
-        '<div class="field"><label class="field__label" for="mExp">Expiration date</label><input class="input" id="mExp" type="date"></div>' +
-        '<div class="field"><label class="field__label" for="mStore">Preferred store <span class="opt">(optional)</span></label><select class="input" id="mStore"><option value="">No preference</option>' + STORES.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field" id="mOtherWrap" style="display:none"><label class="field__label" for="mOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="mOther" placeholder="e.g. pet supplies"></div>' +
+        '<div class="row2">' +
+          '<div class="field"><label class="field__label" for="mExp">Expiration date</label><input class="input" id="mExp" type="date"></div>' +
+          '<div class="field"><label class="field__label" for="mPrice">Price <span class="opt">(optional)</span></label><input class="input" id="mPrice" type="number" step="0.01" min="0" placeholder="0.00"></div>' +
+        '</div>' +
+        '<div class="field"><label class="field__label" for="mStore">Preferred store <span class="opt">(optional)</span></label><select class="input" id="mStore" data-storeselect>' + storeSelectOptionsHTML('', true) + '</select></div>' +
         '<div class="field__row"><label class="field__label" for="mFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch" id="mFav" role="switch" aria-checked="false"></button></div>' +
         '<button class="btn-primary" type="submit">Add to pantry</button>' +
       '</form>';
@@ -1518,17 +1570,69 @@
     seg.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('is-active', b === seg); });
   });
   document.addEventListener('click', function (e) {
-    if (e.target.id !== 'mFav' && e.target.id !== 'dFav') return;
+    if (['mFav', 'dFav', 'sFav', 'sdFav'].indexOf(e.target.id) === -1) return;
     var on = e.target.classList.toggle('on');
     e.target.setAttribute('aria-checked', on ? 'true' : 'false');
+  });
+  document.addEventListener('click', function (e) {
+    var rm = e.target.closest('[data-shopremove]');
+    if (rm) { removeShopItem(+rm.getAttribute('data-shopremove')); return; }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'mCat') { document.getElementById('mOtherWrap').style.display = e.target.value === 'other' ? '' : 'none'; }
+    if (e.target.id === 'sCat') { document.getElementById('sOtherWrap').style.display = e.target.value === 'Other' ? '' : 'none'; }
+    if (e.target.id === 'sdCat') { document.getElementById('sdOtherWrap').style.display = e.target.value === 'Other' ? '' : 'none'; }
+    if (e.target.hasAttribute && e.target.hasAttribute('data-storeselect') && e.target.value === '__new__') {
+      var name = window.prompt('New store name:');
+      if (name && name.trim()) {
+        var id = 'store' + (storeSeq++);
+        STORES.push({ id: id, name: name.trim(), color: STORE_SWATCHES[STORES.length % STORE_SWATCHES.length] });
+        renderStoreChips();
+        var opt = document.createElement('option'); opt.value = id; opt.textContent = name.trim();
+        e.target.insertBefore(opt, e.target.lastElementChild);
+        e.target.value = id;
+      } else {
+        e.target.value = e.target.getAttribute('data-prevvalue') || '';
+      }
+    }
+    if (e.target.tagName === 'SELECT' && e.target.value !== '__new__') e.target.setAttribute('data-prevvalue', e.target.value);
   });
   document.addEventListener('submit', function (e) {
     if (e.target.id === 'shopForm') {
       e.preventDefault();
       var sn = document.getElementById('sName').value.trim();
       if (!sn) { document.getElementById('sName').focus(); return; }
-      SHOP.push({ name: sn, qty: document.getElementById('sQty').value.trim() || '1', cat: document.getElementById('sCat').value, tag: null, price: 0, store: document.getElementById('sStore').value, checked: false });
+      var sCatVal = document.getElementById('sCat').value;
+      var sPriceVal = parseFloat(document.getElementById('sPrice').value);
+      var sStoreVal = document.getElementById('sStore').value;
+      var sOtherVal = document.getElementById('sOther').value.trim();
+      var sFavOn = document.getElementById('sFav').classList.contains('on');
+      var shopRec = { name: sn, qty: document.getElementById('sQty').value.trim() || '1', cat: sCatVal, tag: null, price: (!isNaN(sPriceVal) && sPriceVal >= 0) ? sPriceVal : 0, store: sStoreVal, checked: false };
+      if (sCatVal === 'Other' && sOtherVal) shopRec.otherNote = sOtherVal;
+      SHOP.push(shopRec);
+      if (sFavOn) syncFavorite({ name: sn, brand: '', size: shopRec.qty, cat: shopCatToPantryCat(sCatVal), store: sStoreVal, price: shopRec.price, who: '', fav: true });
+      renderUsuals();
       closeSheet(); renderShopping(); showToast('Added ' + sn + ' to shopping list');
+      return;
+    }
+    if (e.target.id === 'shopDetailForm') {
+      e.preventDefault();
+      var sdIdx = +e.target.getAttribute('data-shopidx');
+      var sd = SHOP[sdIdx]; if (!sd) { closeSheet(); return; }
+      var sdName = document.getElementById('sdName').value.trim();
+      if (!sdName) { document.getElementById('sdName').focus(); return; }
+      var sdCatVal = document.getElementById('sdCat').value;
+      var sdPriceVal = parseFloat(document.getElementById('sdPrice').value);
+      var sdOtherVal = document.getElementById('sdOther').value.trim();
+      var sdFavOn = document.getElementById('sdFav').classList.contains('on');
+      sd.name = sdName;
+      sd.qty = document.getElementById('sdQty').value.trim() || sd.qty;
+      sd.cat = sdCatVal;
+      sd.price = (!isNaN(sdPriceVal) && sdPriceVal >= 0) ? sdPriceVal : 0;
+      if (sdCatVal === 'Other' && sdOtherVal) sd.otherNote = sdOtherVal; else delete sd.otherNote;
+      syncFavorite({ name: sd.name, brand: '', size: sd.qty, cat: shopCatToPantryCat(sdCatVal), store: sd.store, price: sd.price, who: '', fav: sdFavOn });
+      closeSheet(); renderShopping(); renderUsuals();
+      showToast('Saved changes to ' + sd.name);
       return;
     }
     if (e.target.id !== 'manualForm') return;
@@ -1548,9 +1652,13 @@
     }
     var storeVal = document.getElementById('mStore').value;
     var favOn = document.getElementById('mFav').classList.contains('on');
+    var priceVal = parseFloat(document.getElementById('mPrice').value);
+    var otherVal = document.getElementById('mOther').value.trim();
     var newItem = { name: name, count: count, unit: unit, lowAt: 2, loc: loc, days: days, cat: cat };
     if (storeVal) newItem.store = storeVal;
     if (favOn) newItem.fav = true;
+    if (!isNaN(priceVal) && priceVal >= 0) newItem.price = priceVal;
+    if (cat === 'other' && otherVal) newItem.otherNote = otherVal;
     addItems([newItem]);
   });
 </script>

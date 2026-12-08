@@ -622,19 +622,17 @@
         </div>
       </header>
       <main class="content">
-        <div class="seg" id="shopModeSeg" style="margin-bottom:12px">
-          <button type="button" class="is-active" data-shopmode="list">My list</button>
-          <button type="button" data-shopmode="bystore">By store</button>
+        <div class="seg seg--wrap" id="shopModeSeg" style="margin-bottom:12px">
+          <button type="button" class="is-active" data-shopmode="list">List</button>
+          <button type="button" data-shopmode="store">Store</button>
+          <button type="button" data-shopmode="person">Person</button>
+          <button type="button" data-shopmode="aisle">Aisle</button>
         </div>
         <div id="shopModeList">
           <div class="sl-summary" id="slSummary"></div>
           <div id="shopList"></div>
         </div>
         <div id="shopModeByStore" style="display:none">
-          <div class="seg" id="usualsDimSeg" style="margin-bottom:10px">
-            <button type="button" class="is-active" data-usualsdim="store">By Store</button>
-            <button type="button" data-usualsdim="person">By Person</button>
-          </div>
           <div class="filterbar" style="position:static;background:none;margin:0 0 10px;padding:0">
             <div class="chipscroll" id="storeChipScroll">
               <div class="statuschips" id="storeChips"></div>
@@ -813,9 +811,12 @@
     if (usualRemove) { removeUsual(+usualRemove.getAttribute('data-usualremove')); return; }
     var famRemove = e.target.closest('[data-familyremove]');
     if (famRemove) { removeFamilyMember(+famRemove.getAttribute('data-familyremove')); return; }
+    var famMember = e.target.closest('[data-familymember]');
+    if (famMember) { openFamilyMemberSheet(+famMember.getAttribute('data-familymember')); return; }
     if (e.target.closest('[data-goto-bystore]')) {
       go('shop');
-      document.querySelectorAll('#shopModeSeg button').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-shopmode') === 'bystore'); });
+      usualsDimension = 'store';
+      document.querySelectorAll('#shopModeSeg button').forEach(function (b) { b.classList.toggle('is-active', b.getAttribute('data-shopmode') === 'store'); });
       document.getElementById('shopModeList').style.display = 'none';
       document.getElementById('shopModeByStore').style.display = '';
       renderStoreChips(); renderByStore();
@@ -830,16 +831,15 @@
       });
       return;
     }
-    var dimBtn = e.target.closest('[data-usualsdim]');
-    if (dimBtn) {
-      usualsDimension = dimBtn.getAttribute('data-usualsdim');
-      document.querySelectorAll('#usualsDimSeg button').forEach(function (b) { b.classList.toggle('is-active', b === dimBtn); });
-      renderStoreChips(); renderByStore();
-      return;
-    }
     var personFilterBtn = e.target.closest('[data-personfilter]');
     if (personFilterBtn) {
       usualsPersonFilter = personFilterBtn.getAttribute('data-personfilter');
+      renderStoreChips(); renderByStore();
+      return;
+    }
+    var aisleFilterBtn = e.target.closest('[data-aislefilter]');
+    if (aisleFilterBtn) {
+      usualsAisleFilter = aisleFilterBtn.getAttribute('data-aislefilter');
       renderStoreChips(); renderByStore();
       return;
     }
@@ -854,8 +854,8 @@
       var mode = shopModeBtn.getAttribute('data-shopmode');
       document.querySelectorAll('#shopModeSeg button').forEach(function (b) { b.classList.toggle('is-active', b === shopModeBtn); });
       document.getElementById('shopModeList').style.display = mode === 'list' ? '' : 'none';
-      document.getElementById('shopModeByStore').style.display = mode === 'bystore' ? '' : 'none';
-      if (mode === 'bystore') { renderStoreChips(); renderByStore(); }
+      document.getElementById('shopModeByStore').style.display = mode === 'list' ? 'none' : '';
+      if (mode !== 'list') { usualsDimension = mode; renderStoreChips(); renderByStore(); }
       return;
     }
     var gb = e.target.closest('[data-groupby]');
@@ -867,7 +867,7 @@
     var slAdd = e.target.closest('[data-sladd]');
     if (slAdd) { shopAddSuggestion(+slAdd.getAttribute('data-sladd')); return; }
     if (e.target.closest('[data-slnew]')) { openShopAddSheet(); return; }
-    if (e.target.closest('[data-slnewstore]')) { openShopAddSheet(usualsStoreFilter !== 'all' && usualsStoreFilter !== '' ? usualsStoreFilter : null); return; }
+    if (e.target.closest('[data-slnewstore]')) { openShopAddSheet(usualsDimension === 'store' && usualsStoreFilter !== 'all' && usualsStoreFilter !== '' ? usualsStoreFilter : null); return; }
     var shopCheck = e.target.closest('[data-shopcheck]');
     if (shopCheck) { toggleShopItem(+shopCheck.getAttribute('data-shopcheck')); return; }
     var shopDetail = e.target.closest('[data-shopdetail]');
@@ -970,9 +970,10 @@
     html += '<option value="__new__">&#65291; Add a family member&hellip;</option>';
     return html;
   }
+  function sortedStores() { return STORES.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }); }
   function storeSelectOptionsHTML(selectedId, includeNoPreference) {
     var html = includeNoPreference ? '<option value=""' + (!selectedId ? ' selected' : '') + '>No preference</option>' : '';
-    html += STORES.map(function (s) { return '<option value="' + s.id + '"' + (selectedId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
+    html += sortedStores().map(function (s) { return '<option value="' + s.id + '"' + (selectedId === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
     html += '<option value="__new__">&#65291; Add a new store&hellip;</option>';
     return html;
   }
@@ -1336,15 +1337,24 @@
     document.getElementById('pantrySearch').value = '';
     document.querySelectorAll('#pantryChips .chip').forEach(function (c) { c.classList.toggle('is-active', c.getAttribute('data-loc') === 'all'); });
     document.querySelectorAll('#statusChips .schip').forEach(function (c) { c.classList.toggle('is-active', c.getAttribute('data-status') === 'all'); });
+    // Sort by "Last added" so what you just added is immediately visible at the
+    // top, instead of landing wherever its expiry date happens to sort it.
+    sortMode = 'added';
+    var sortLabelEl = document.getElementById('sortLabel');
+    if (sortLabelEl) sortLabelEl.textContent = sortLabelFor('added');
     renderPantry();
     renderUsuals();
     go('pantry');
-    showToast(items.length === 1 ? 'Added ' + items[0].name : 'Added ' + items.length + ' items to your pantry');
+    showToast(items.length === 1 ? 'Added ' + items[0].name + ' — see it at the top of Pantry' : 'Added ' + items.length + ' items — see them at the top of Pantry');
   }
 
   /* ---------------- Pantry item detail sheet ---------------- */
   var currentItemIdx = null;
   var CATLABEL = { produce: 'Produce', dairy: 'Dairy', meat: 'Meat & seafood', grain: 'Grains & bakery', other: 'Other' };
+  // Alphabetical by label, with "Other" always pinned last — used anywhere
+  // category options are listed (dropdowns, chips), instead of an arbitrary order.
+  var CAT_ORDER = Object.keys(CATLABEL).filter(function (k) { return k !== 'other'; })
+    .sort(function (a, b) { return CATLABEL[a].localeCompare(CATLABEL[b]); }).concat(['other']);
 
   function openItemSheet(idx) {
     currentItemIdx = idx;
@@ -1419,7 +1429,7 @@
     sheetBody.innerHTML =
       '<form id="itemEditForm" data-edidx="' + idx + '">' +
         '<div class="field"><label class="field__label" for="eName">Item name</label><input class="input" id="eName" value="' + it.name.replace(/"/g, '&quot;') + '" required></div>' +
-        '<div class="field"><label class="field__label" for="eCat">Category</label><select class="input" id="eCat"><option value="produce"' + (it.cat === 'produce' ? ' selected' : '') + '>Produce</option><option value="dairy"' + (it.cat === 'dairy' ? ' selected' : '') + '>Dairy</option><option value="meat"' + (it.cat === 'meat' ? ' selected' : '') + '>Meat &amp; seafood</option><option value="grain"' + (it.cat === 'grain' ? ' selected' : '') + '>Grains &amp; bakery</option><option value="other"' + (it.cat === 'other' ? ' selected' : '') + '>Other</option></select></div>' +
+        '<div class="field"><label class="field__label" for="eCat">Category</label><select class="input" id="eCat">' + CAT_ORDER.map(function (c) { return '<option value="' + c + '"' + (c === it.cat ? ' selected' : '') + '>' + CATLABEL[c] + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" id="eOtherWrap" style="display:' + (it.cat === 'other' ? '' : 'none') + '"><label class="field__label" for="eOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="eOther" placeholder="e.g. pet supplies" value="' + esc(it.otherNote || '') + '"></div>' +
         '<div class="field"><label class="field__label">Storage location</label><div class="seg seg--wrap" id="eLoc">' + LOCS.map(function (l) { return '<button type="button" class="' + (l === it.loc ? 'is-active' : '') + '" data-v="' + l + '">' + l + '</button>'; }).join('') + '</div></div>' +
         '<div class="row2">' +
@@ -1491,7 +1501,11 @@
     var el = document.getElementById('familyMembersList'); if (!el) return;
     el.innerHTML = FAMILY.map(function (m, i) {
       var protected_ = m === 'Shared';
-      return '<div class="usual" style="padding:11px 13px"><span class="usual__body"><span class="usual__name">' + esc(m) + (protected_ ? ' <span class="opt">(tag, not a person)</span>' : '') + '</span></span>' +
+      var usualCount = FAVORITES.filter(function (f) { return f.who === m; }).length;
+      return '<div class="usual" style="padding:11px 13px">' +
+        (protected_
+          ? '<span class="usual__body"><span class="usual__name">' + esc(m) + ' <span class="opt">(tag, not a person)</span></span></span>'
+          : '<button class="usual__main" data-familymember="' + i + '"><span class="usual__name">' + esc(m) + '</span><span class="usual__sub">' + usualCount + ' usual' + (usualCount === 1 ? '' : 's') + '</span></button>') +
         (protected_ ? '' : '<button class="stmdel" data-familyremove="' + i + '" aria-label="Remove ' + esc(m) + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>') +
       '</div>';
     }).join('');
@@ -1504,6 +1518,36 @@
     FAVORITES.forEach(function (f) { if (f.who === m) f.who = ''; });
     syncFamilyHeader();
     showToast('Removed ' + m);
+  }
+  function openFamilyMemberSheet(idx) {
+    var m = FAMILY[idx]; if (!m) return;
+    var usuals = FAVORITES.map(function (f, i) { return { f: f, i: i }; }).filter(function (o) { return o.f.who === m; });
+    sheetTitle.textContent = m;
+    var rows = usuals.length
+      ? usuals.map(function (o) {
+          var f = o.f;
+          return '<div class="usual"><span class="usual__logo">' + (storeLogo(f.store, 34) || '<span class="storelogo" style="width:34px;height:34px;font-size:15px;background:var(--ink-faint)">&middot;</span>') + '</span>' +
+            '<button class="usual__main" data-usualedit="' + o.i + '"><span class="usual__name">' + esc(f.name) + '</span><span class="usual__sub">' + esc(f.brand || '') + (f.size ? ' &middot; ' + esc(f.size) : '') + '</span></button></div>';
+        }).join('')
+      : '<div class="empty">No usuals tagged to ' + esc(m) + ' yet.</div>';
+    sheetBody.innerHTML =
+      '<form id="familyMemberForm" data-memidx="' + idx + '">' +
+        '<div class="field"><label class="field__label" for="fmName">Name</label><input class="input" id="fmName" value="' + esc(m).replace(/"/g, '&quot;') + '" required></div>' +
+        '<button class="btn-primary" type="submit">Save name</button>' +
+      '</form>' +
+      '<div class="section__head" style="margin:18px 2px 8px"><h2 class="section__title">Usuals tagged to ' + esc(m) + '</h2></div>' +
+      rows;
+    scrim.classList.add('show'); sheet.classList.add('show');
+  }
+  function renameFamilyMember(idx, newName) {
+    var old = FAMILY[idx]; if (!old || old === 'Shared') return;
+    if (FAMILY.indexOf(newName) > -1 && newName !== old) { showToast(newName + ' already exists'); return; }
+    FAMILY[idx] = newName;
+    PANTRY.forEach(function (it) { if (it.who === old) it.who = newName; });
+    SHOP.forEach(function (s) { if (s.who === old) s.who = newName; });
+    FAVORITES.forEach(function (f) { if (f.who === old) f.who = newName; });
+    syncFamilyHeader();
+    showToast('Renamed ' + old + ' to ' + newName);
   }
   var familyPickerCtx = { kind: 'pantry', idx: 0 };
   function openFamilyPicker(kind, idx) {
@@ -1569,7 +1613,7 @@
           '<div class="field"><label class="field__label" for="ufBrand">Brand <span class="opt">(optional)</span></label><input class="input" id="ufBrand" value="' + esc(f.brand || '') + '"></div>' +
           '<div class="field"><label class="field__label" for="ufSize">Size <span class="opt">(optional)</span></label><input class="input" id="ufSize" value="' + esc(f.size || '') + '"></div>' +
         '</div>' +
-        '<div class="field"><label class="field__label" for="ufCat">Category</label><select class="input" id="ufCat">' + ['produce', 'dairy', 'meat', 'grain', 'other'].map(function (c) { return '<option value="' + c + '"' + (c === f.cat ? ' selected' : '') + '>' + (CATLABEL[c] || 'Other') + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label class="field__label" for="ufCat">Category</label><select class="input" id="ufCat">' + CAT_ORDER.map(function (c) { return '<option value="' + c + '"' + (c === f.cat ? ' selected' : '') + '>' + (CATLABEL[c] || 'Other') + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><label class="field__label" for="ufPrice">Price <span class="opt">(optional)</span></label><input class="input" id="ufPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (f.price ? f.price : '') + '"></div>' +
         '<div class="field"><label class="field__label" for="ufStore">Store <span class="opt">(optional)</span></label><select class="input" id="ufStore" data-storeselect>' + storeSelectOptionsHTML(f.store, true) + '</select></div>' +
         '<div class="field"><label class="field__label" for="ufWho">For <span class="opt">(optional)</span></label><select class="input" id="ufWho" data-familyselect>' + familySelectOptionsHTML(f.who || '') + '</select></div>' +
@@ -1606,11 +1650,13 @@
   }
   renderUsuals();
 
-  // "By store" / "By person" — browse usuals filtered by either dimension, with
-  // live pantry status, for planning a trip or seeing what's tagged to someone
-  var usualsDimension = 'store'; // 'store' | 'person'
+  // "Store" / "Person" / "Aisle" — browse usuals filtered by whichever dimension
+  // is selected, with live pantry status, for planning a trip or seeing what's
+  // tagged to someone or in a particular aisle.
+  var usualsDimension = 'store'; // 'store' | 'person' | 'aisle'
   var usualsStoreFilter = 'all';
   var usualsPersonFilter = 'all';
+  var usualsAisleFilter = 'all';
   function liveStatusForUsual(name) {
     var it = null;
     for (var i = 0; i < PANTRY.length; i++) { if (PANTRY[i].name.toLowerCase() === name.toLowerCase()) { it = PANTRY[i]; break; } }
@@ -1631,9 +1677,17 @@
       el.innerHTML = phtml;
       return;
     }
+    if (usualsDimension === 'aisle') {
+      var ahtml = '<button class="schip' + (usualsAisleFilter === 'all' ? ' is-active' : '') + '" data-aislefilter="all">All</button>';
+      CAT_ORDER.forEach(function (c) {
+        ahtml += '<button class="schip' + (usualsAisleFilter === c ? ' is-active' : '') + '" data-aislefilter="' + c + '">' + CATLABEL[c] + '</button>';
+      });
+      el.innerHTML = ahtml;
+      return;
+    }
     var hasUnassigned = FAVORITES.some(function (f) { return !f.store; });
     var html = '<button class="schip' + (usualsStoreFilter === 'all' ? ' is-active' : '') + '" data-storefilter="all">All</button>';
-    STORES.forEach(function (s) {
+    sortedStores().forEach(function (s) {
       html += '<button class="schip' + (usualsStoreFilter === s.id ? ' is-active' : '') + '" data-storefilter="' + s.id + '">' + esc(s.name) + '</button>';
     });
     if (hasUnassigned) html += '<button class="schip' + (usualsStoreFilter === '' ? ' is-active' : '') + '" data-storefilter="">Unassigned</button>';
@@ -1644,6 +1698,7 @@
     var rows = FAVORITES.map(function (f, i) { return { f: f, i: i }; })
       .filter(function (o) {
         if (usualsDimension === 'person') return usualsPersonFilter === 'all' || (o.f.who || '') === usualsPersonFilter;
+        if (usualsDimension === 'aisle') return usualsAisleFilter === 'all' || o.f.cat === usualsAisleFilter;
         return usualsStoreFilter === 'all' || (o.f.store || '') === usualsStoreFilter;
       });
     var summaryEl = document.getElementById('byStoreSummary');
@@ -1661,7 +1716,7 @@
       return '<div class="usual"><span class="usual__logo">' + (storeLogo(f.store, 34) || '<span class="storelogo" style="width:34px;height:34px;font-size:15px;background:var(--ink-faint)">&middot;</span>') + '</span>' +
         '<button class="usual__main" data-usualedit="' + o.i + '"><span class="usual__name">' + esc(f.name) + (f.who ? ' <span class="whotag">' + esc(f.who) + '</span>' : '') + '</span><span class="usual__sub">' + esc(f.brand || '') + (f.size ? ' &middot; ' + esc(f.size) : '') + '</span></button>' +
         '<span class="usual__right">' + liveStatusForUsual(f.name) +
-          (onList ? '<span class="usual__add" style="background:var(--surface-2);color:var(--ink-faint);cursor:default">&#10003; On list</span>' : '<button class="usual__add" data-usualshop="' + o.i + '">&#65291; Add</button>') +
+          (onList ? '<span class="usual__add" title="Already on your shopping list — see Shop &rarr; List" style="background:var(--surface-2);color:var(--ink-faint);cursor:default">&#10003; On list</span>' : '<button class="usual__add" data-usualshop="' + o.i + '">&#65291; Add</button>') +
         '</span></div>';
     }).join('');
   }
@@ -1690,7 +1745,7 @@
     { name: 'Granola bars',   qty: '1 box',    cat: 'Snacks',  tag: 'auto', price: 4.49,  store: 'costco',  checked: false },
     { name: 'Apple juice',    qty: '1 carton', cat: 'Snacks',  tag: 'auto', price: 3.99,  store: 'costco',  checked: false }
   ];
-  var SHOP_CATS = ['Produce', 'Dairy', 'Bakery', 'Meat', 'Pantry', 'Snacks', 'Other'];
+  var SHOP_CATS = ['Bakery', 'Dairy', 'Meat', 'Pantry', 'Produce', 'Snacks', 'Other'];
   var shopGroupBy = 'aisle';
   var slSummary = document.getElementById('slSummary');
   var shopListEl = document.getElementById('shopList');
@@ -1715,7 +1770,7 @@
     var withIdx = SHOP.map(function (s, i) { return { s: s, i: i }; });
     var groups;
     if (shopGroupBy === 'store') {
-      groups = STORES.map(function (st) {
+      groups = sortedStores().map(function (st) {
         return { head: storeLogo(st.id, 20) + '<span class="grouphead__t" style="margin-left:2px">' + st.name + '</span>',
                  items: withIdx.filter(function (o) { return o.s.store === st.id; }) };
       });
@@ -1864,7 +1919,7 @@
           '<div class="field"><label class="field__label" for="mUnit">Unit</label><input class="input" id="mUnit" placeholder="ct, lb, bag…" value="ct"></div>' +
         '</div>' +
         '<div class="field"><label class="field__label">Storage location</label><div class="seg seg--wrap" id="mLoc"><button type="button" class="is-active" data-v="Fridge">Fridge</button><button type="button" data-v="Freezer">Freezer</button><button type="button" data-v="Pantry">Pantry</button><button type="button" data-v="Cabinet">Cabinet</button></div></div>' +
-        '<div class="field"><label class="field__label" for="mCat">Category</label><select class="input" id="mCat"><option value="produce">Produce</option><option value="dairy">Dairy</option><option value="meat">Meat &amp; seafood</option><option value="grain">Grains &amp; bakery</option><option value="other">Other</option></select></div>' +
+        '<div class="field"><label class="field__label" for="mCat">Category</label><select class="input" id="mCat">' + CAT_ORDER.map(function (c) { return '<option value="' + c + '">' + CATLABEL[c] + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" id="mOtherWrap" style="display:none"><label class="field__label" for="mOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="mOther" placeholder="e.g. pet supplies"></div>' +
         '<div class="row2">' +
           '<div class="field"><label class="field__label" for="mExp">Expiration date</label><input class="input" id="mExp" type="date"></div>' +
@@ -1981,6 +2036,15 @@
       renderPantry();
       openItemSheet(eIdx);
       showToast('Saved changes to ' + eit.name);
+      return;
+    }
+    if (e.target.id === 'familyMemberForm') {
+      e.preventDefault();
+      var fmIdx = +e.target.getAttribute('data-memidx');
+      var fmName = document.getElementById('fmName').value.trim();
+      if (!fmName) { document.getElementById('fmName').focus(); return; }
+      renameFamilyMember(fmIdx, fmName);
+      closeSheet();
       return;
     }
     if (e.target.id === 'usualEditForm') {

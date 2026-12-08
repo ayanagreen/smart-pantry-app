@@ -128,18 +128,18 @@
   .section__link { font-size: 12.5px; font-weight: 600; color: var(--forest); background: none; border: 0; cursor: pointer; }
 
   /* ---------- KPI tiles ---------- */
-  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
-  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 11px; box-shadow: var(--shadow); text-align: left; cursor: pointer; color: inherit; transition: transform .15s ease; display: flex; flex-direction: column; gap: 5px; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow); text-align: left; cursor: pointer; color: inherit; transition: transform .15s ease; display: flex; flex-direction: row; align-items: center; gap: 8px; }
   .kpi:active { transform: scale(.975); }
   .kpi:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
-  .kpi__top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .kpi__top { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
   .kpi__chip { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; line-height: 1; }
   .kpi__chip--amber { background: var(--amber-tint); color: var(--amber); }
   .kpi__chip--chili { background: var(--chili-tint); color: var(--chili); }
   .kpi__chip--forest { background: var(--sage-tint); color: var(--forest); }
   .kpi__chip--fresh { background: var(--fresh-tint); color: var(--fresh); }
-  .kpi__num { font-size: 22px; font-weight: 800; line-height: 1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; color: var(--ink); }
-  .kpi__label { font-size: 12px; color: var(--ink-soft); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kpi__num { flex: 0 0 auto; margin-left: auto; padding-left: 6px; font-size: 18px; font-weight: 800; line-height: 1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .kpi__label { font-size: 12px; color: var(--ink-soft); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
   /* ---------- Alerts ---------- */
   .alerts { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }

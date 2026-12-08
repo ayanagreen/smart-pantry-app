@@ -15,6 +15,8 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - GitHub backup wired up and confirmed working (branch `claude/smart-pantry-dashboard-oc467f`)
 - Overview KPI tiles condensed to a single line each (icon + label + number), shrinking the Home dashboard's vertical footprint
 - "By Store" usuals view added to the Shop screen: filter saved usuals per grocery store (Kroger/Sprouts/Whole Foods/Costco/etc.), each showing live pantry status (fresh/expiring/low/not in pantry), with one-tap add to the shopping list — built to answer "what do I usually get at this store, and what do I actually need right now"
+- Shop > By Store now has its own "+ Add an item" entry (prefilled with the selected store chip) — no need to switch back to "My list" to add something new while browsing by store
+- "Preferred store" (optional) and "Save as a usual" (optional) are now available on every add path: the manual add form, and as a batch-level choice on the receipt/barcode/bluetooth scan-confirmation screen — previously "usual" could only be set after the fact from a pantry item's detail view
 
 ## Paused / deferred on purpose (explicitly set aside to revisit later)
 
@@ -22,7 +24,7 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - [ ] **Insights screen** — currently a placeholder. Planned scope: consumption trends + family favorite items/recipes. User said "we can discuss more" before building this out.
 - [ ] **Recipes screen** — currently a placeholder. Full build explicitly deprioritized in favor of fixing dashboard order first; now unblocked, not yet started.
 - [ ] **Full data-persistence rebuild** — move Pantry, Shopping List, Usuals, and Stores from in-page JS arrays to the Artifact's shared `db` capability, so data is real, persistent, and shared live between Ayana and her husband (not per-browser-tab). Explicitly agreed to tackle this *after* the Usuals/By-Store work below. Needs: declare `db` + `user` capabilities, write rules allowing both of them to read/write shared docs, migrate every render/mutation function from array access to `db` get/set/query, and a one-time decision on whether write access requires being signed in + granted Contributor access on the artifact, or is opened up to anyone with the link.
-- [ ] **Dedicated Usuals *management* screen** — today items only become a "usual" by starring them from an existing Pantry item's detail view; there's no way to add a usual directly (e.g., a product you don't currently have in stock at all). Worth deciding if this is still wanted now that "By Store" (below) makes usuals much more visible/useful.
+- [ ] **Dedicated Usuals *management* screen** — you can now tag something as a usual at add-time (any method) or from pantry item detail, but there's still no way to add/edit/remove a usual directly without an underlying pantry item (e.g., a product you don't currently stock at all, or editing a usual's brand/size/store after the fact). Revisit if this is still wanted.
 
 ## New tweaks to triage
 

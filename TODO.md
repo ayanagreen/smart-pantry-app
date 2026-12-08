@@ -17,6 +17,10 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - "By Store" usuals view added to the Shop screen: filter saved usuals per grocery store (Kroger/Sprouts/Whole Foods/Costco/etc.), each showing live pantry status (fresh/expiring/low/not in pantry), with one-tap add to the shopping list — built to answer "what do I usually get at this store, and what do I actually need right now"
 - Shop > By Store now has its own "+ Add an item" entry (prefilled with the selected store chip) — no need to switch back to "My list" to add something new while browsing by store
 - "Preferred store" (optional) and "Save as a usual" (optional) are now available on every add path: the manual add form, and as a batch-level choice on the receipt/barcode/bluetooth scan-confirmation screen — previously "usual" could only be set after the fact from a pantry item's detail view
+- Preferred store dropdowns (every form that has one) now include "+ Add a new store..." to create a store inline, no detour through Manage Stores
+- My List rows: checkbox now only toggles "bought" when you tap the checkbox itself; tapping the item's name/qty opens a new per-item detail sheet (edit name/qty/price/aisle/store, toggle Save as a usual, or remove it)
+- Optional Price field added anywhere an item can be typed in by hand (manual pantry add, shop add-item, shop item detail) — previously only demo/seeded items had a real price
+- "Other" category (pantry) / aisle (shopping list) now prompts an optional free-text follow-up ("What kind of item?"), surfaced in the pantry item detail view — meant to be reviewed later as a signal for whether a new first-class category is needed
 
 ## Paused / deferred on purpose (explicitly set aside to revisit later)
 
@@ -28,7 +32,11 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 
 ## New tweaks to triage
 
-- [ ] *(none outstanding — last batch addressed: KPI tile layout, By Store usuals view)*
+- [ ] *(none outstanding — last batch addressed: checkbox/detail split, store "add new", price field, "Other" category follow-up)*
+
+## Review periodically
+
+- [ ] **"Other" category entries** — once there's real usage, check which pantry items/shopping items have a "Category details" / otherNote filled in. Repeated patterns are a signal to promote "Other: X" into its own first-class category.
 
 ## Notes
 

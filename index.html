@@ -1241,6 +1241,32 @@
       saveState();
     }
   });
+  // Autofill an add form from a known usual/pantry match once the name field
+  // loses focus — 'focusout' (not 'blur') so this can be one delegated listener.
+  document.addEventListener('focusout', function (e) {
+    if (e.target.id === 'mName') {
+      var known = findKnownItem(e.target.value);
+      if (!known) return;
+      document.getElementById('mCat').value = known.cat;
+      document.getElementById('mCat').dispatchEvent(new Event('change'));
+      if (known.size) document.getElementById('mSize').value = known.size;
+      if (known.price) document.getElementById('mPrice').value = known.price;
+      if (known.store) document.getElementById('mStore').value = known.store;
+      if (known.who) document.getElementById('mWho').value = known.who;
+      showToast('Filled in from what we already know about ' + e.target.value.trim());
+    }
+    if (e.target.id === 'sName') {
+      var knownS = findKnownItem(e.target.value);
+      if (!knownS) return;
+      document.getElementById('sCat').value = pantryCatToShopCat(knownS.cat);
+      document.getElementById('sCat').dispatchEvent(new Event('change'));
+      if (knownS.size) document.getElementById('sSize').value = knownS.size;
+      if (knownS.price) document.getElementById('sPrice').value = knownS.price;
+      if (knownS.store) document.getElementById('sStore').value = knownS.store;
+      if (knownS.who) document.getElementById('sWho').value = knownS.who;
+      showToast('Filled in from what we already know about ' + e.target.value.trim());
+    }
+  });
   var SORT_OPTS = [
     { value: 'expiry',   label: 'Expiry date' },
     { value: 'name',     label: 'Name (A–Z)' },
@@ -1994,8 +2020,22 @@
   function shopCatToPantryCat(cat) {
     return cat === 'Produce' ? 'produce' : cat === 'Dairy' ? 'dairy' : cat === 'Meat' ? 'meat' : cat === 'Bakery' ? 'grain' : 'other';
   }
+  function pantryCatToShopCat(cat) {
+    return cat === 'produce' ? 'Produce' : cat === 'dairy' ? 'Dairy' : cat === 'meat' ? 'Meat' : cat === 'grain' ? 'Bakery' : 'Other';
+  }
   // ---- Shop item: view (matches Pantry's itemSheetHTML pattern) + separate edit ----
   function favContains(name) { return FAVORITES.some(function (f) { return f.name.toLowerCase() === name.toLowerCase(); }); }
+  // Looks up a typed item name against what's already known (a saved usual first,
+  // since that's the richest/most intentional record; otherwise any matching
+  // pantry item) so an add form can autofill instead of asking to retype it.
+  function findKnownItem(name) {
+    var n = (name || '').trim().toLowerCase(); if (!n) return null;
+    var fav = FAVORITES.find(function (f) { return f.name.toLowerCase() === n; });
+    if (fav) return { brand: fav.brand || '', size: fav.size || '', cat: fav.cat, price: fav.price || 0, store: fav.store || '', who: fav.who || '' };
+    var p = PANTRY.find(function (it) { return it.name.toLowerCase() === n; });
+    if (p) return { brand: p.brand || '', size: p.size || '', cat: p.cat, price: p.price || 0, store: p.store || '', who: p.who || '' };
+    return null;
+  }
   function openShopItemSheet(idx) {
     currentItemIdx = null;
     var s = SHOP[idx]; if (!s) return;

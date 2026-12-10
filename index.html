@@ -776,15 +776,13 @@
     var eLocBtn = e.target.closest('#eLoc button');
     if (eLocBtn) { eLocBtn.parentNode.querySelectorAll('button').forEach(function (b) { b.classList.toggle('is-active', b === eLocBtn); }); return; }
     var storePick = e.target.closest('[data-storepick]');
-    if (storePick) {
-      if (storePick.getAttribute('data-storepick') === 'shop') commitShopDetailDraft();
-      openStorePicker(storePick.getAttribute('data-storepick'), +storePick.getAttribute('data-idx'));
-      return;
-    }
+    if (storePick) { openStorePicker(storePick.getAttribute('data-storepick'), +storePick.getAttribute('data-idx'), storePick.hasAttribute('data-return')); return; }
     var whoPick = e.target.closest('[data-whopick]');
     if (whoPick) { openFamilyPicker('pantry', +whoPick.getAttribute('data-whopick')); return; }
     var whoPickShop = e.target.closest('[data-whopickshop]');
-    if (whoPickShop) { commitShopDetailDraft(); openFamilyPicker('shop', +whoPickShop.getAttribute('data-whopickshop')); return; }
+    if (whoPickShop) { openFamilyPicker('shop', +whoPickShop.getAttribute('data-whopickshop')); return; }
+    var whoPickUsual = e.target.closest('[data-whopickusual]');
+    if (whoPickUsual) { openFamilyPicker('usual', +whoPickUsual.getAttribute('data-whopickusual')); return; }
     var addFamilyBtn = e.target.closest('[data-addfamily]');
     if (addFamilyBtn) {
       var fromProfile = !!addFamilyBtn.closest('[data-screen="profile"]');
@@ -810,6 +808,8 @@
     if (usualShop) { shopAddFromUsual(+usualShop.getAttribute('data-usualshop')); return; }
     var usualEdit = e.target.closest('[data-usualedit]');
     if (usualEdit) { openUsualEditSheet(+usualEdit.getAttribute('data-usualedit')); return; }
+    var usualFieldsEdit = e.target.closest('[data-usualfieldsedit]');
+    if (usualFieldsEdit) { openUsualFieldsEditSheet(+usualFieldsEdit.getAttribute('data-usualfieldsedit')); return; }
     var usualRemove = e.target.closest('[data-usualremove]');
     if (usualRemove) { removeUsual(+usualRemove.getAttribute('data-usualremove')); return; }
     var famRemove = e.target.closest('[data-familyremove]');
@@ -880,6 +880,14 @@
     if (shopCheck) { toggleShopItem(+shopCheck.getAttribute('data-shopcheck')); return; }
     var shopDetail = e.target.closest('[data-shopdetail]');
     if (shopDetail) { openShopItemSheet(+shopDetail.getAttribute('data-shopdetail')); return; }
+    var shopEdit = e.target.closest('[data-shopedit]');
+    if (shopEdit) { openShopItemEditSheet(+shopEdit.getAttribute('data-shopedit')); return; }
+    var shopFav = e.target.closest('[data-shopfav]');
+    if (shopFav) { toggleShopFav(+shopFav.getAttribute('data-shopfav')); return; }
+    var shopCheckToggle = e.target.closest('[data-shopchecktoggle]');
+    if (shopCheckToggle) { toggleShopCheckedFromSheet(+shopCheckToggle.getAttribute('data-shopchecktoggle')); return; }
+    var shopQtyStep = e.target.closest('[data-shopqtystep]');
+    if (shopQtyStep) { stepShopQty(+shopQtyStep.getAttribute('data-idx'), shopQtyStep.getAttribute('data-shopqtystep')); return; }
     var method = e.target.closest('[data-method]');
     if (method) { openSheet(method.getAttribute('data-method')); return; }
     if (e.target.closest('#sheetClose') || e.target.closest('#scrim')) { closeSheet(); return; }
@@ -1486,13 +1494,11 @@
         '<div class="field" id="eOtherWrap" style="display:' + (it.cat === 'other' ? '' : 'none') + '"><label class="field__label" for="eOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="eOther" placeholder="e.g. pet supplies" value="' + esc(it.otherNote || '') + '"></div>' +
         '<div class="field"><label class="field__label">Storage location</label><div class="seg seg--wrap" id="eLoc">' + LOCS.map(function (l) { return '<button type="button" class="' + (l === it.loc ? 'is-active' : '') + '" data-v="' + l + '">' + l + '</button>'; }).join('') + '</div></div>' +
         '<div class="row2">' +
-          '<div class="field"><label class="field__label" for="eExp">Expiration date</label><input class="input" id="eExp" type="date" value="' + expIso + '"' + (it.keeps ? ' disabled' : '') + '></div>' +
-          '<div class="field"><label class="field__label" for="ePrice">Price <span class="opt">(optional)</span></label><input class="input" id="ePrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (it.price ? it.price : '') + '"></div>' +
-        '</div>' +
-        '<div class="row2">' +
           '<div class="field"><label class="field__label" for="eBrand">Brand <span class="opt">(optional)</span></label><input class="input" id="eBrand" value="' + esc(it.brand || '') + '"></div>' +
           '<div class="field"><label class="field__label" for="eSize">Size <span class="opt">(optional)</span></label><input class="input" id="eSize" value="' + esc(it.size || '') + '"></div>' +
         '</div>' +
+        '<div class="field"><label class="field__label" for="ePrice">Price <span class="opt">(optional)</span></label><input class="input" id="ePrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (it.price ? it.price : '') + '"></div>' +
+        '<div class="field"><label class="field__label" for="eExp">Expiration date</label><input class="input" id="eExp" type="date" value="' + expIso + '"' + (it.keeps ? ' disabled' : '') + '></div>' +
         '<button class="btn-primary" type="submit">Save changes</button>' +
       '</form>';
     scrim.classList.add('show'); sheet.classList.add('show');
@@ -1528,12 +1534,16 @@
     }).join('') + (footerHTML || '');
     scrim.classList.add('show'); sheet.classList.add('show');
   }
-  function openStorePicker(kind, idx) {
-    var current = kind === 'pantry' ? PANTRY[idx].store : SHOP[idx].store;
-    var opts = STORES.map(function (s) { return { value: s.id, label: s.name, logo: storeLogo(s.id, 26) }; });
+  function openStorePicker(kind, idx, returnToSheet) {
+    var current = kind === 'pantry' ? PANTRY[idx].store : kind === 'usual' ? FAVORITES[idx].store : SHOP[idx].store;
+    var opts = sortedStores().map(function (s) { return { value: s.id, label: s.name, logo: storeLogo(s.id, 26) }; });
     openChoiceSheet('Choose store', opts, current, function (v) {
       if (kind === 'pantry') { PANTRY[idx].store = v; renderPantry(); openItemSheet(idx); }
-      else { SHOP[idx].store = v; renderShopping(); showToast('Moved to ' + storeById(v).name); }
+      else if (kind === 'usual') { FAVORITES[idx].store = v; renderUsuals(); renderByStore(); openUsualEditSheet(idx); }
+      else {
+        SHOP[idx].store = v; renderShopping();
+        if (returnToSheet) openShopItemSheet(idx); else showToast('Moved to ' + storeById(v).name);
+      }
     }, '<button class="btn-ghost" data-managestores>Manage stores…</button>');
   }
 
@@ -1650,10 +1660,11 @@
   var familyPickerCtx = { kind: 'pantry', idx: 0 };
   function openFamilyPicker(kind, idx) {
     familyPickerCtx = { kind: kind, idx: idx };
-    var current = kind === 'pantry' ? (PANTRY[idx].who || '') : (SHOP[idx].who || '');
+    var current = kind === 'pantry' ? (PANTRY[idx].who || '') : kind === 'usual' ? (FAVORITES[idx].who || '') : (SHOP[idx].who || '');
     var opts = [{ value: '', label: 'Anyone (no tag)' }].concat(FAMILY.map(function (m) { return { value: m, label: m }; }));
     openChoiceSheet('Who is this for?', opts, current, function (v) {
       if (kind === 'pantry') { PANTRY[idx].who = v; syncFavorite(PANTRY[idx]); renderPantry(); renderUsuals(); openItemSheet(idx); }
+      else if (kind === 'usual') { FAVORITES[idx].who = v; renderUsuals(); renderByStore(); openUsualEditSheet(idx); }
       else { SHOP[idx].who = v; renderShopping(); openShopItemSheet(idx); }
     }, '<button class="btn-ghost" data-addfamily>&#65291; Add a family member</button>');
   }
@@ -1735,24 +1746,56 @@
 
   // "My usuals" — quick re-add from the personal library
   function catToLoc(cat) { return cat === 'meat' ? 'Freezer' : (cat === 'grain' || cat === 'other') ? 'Pantry' : 'Fridge'; }
+  // ---- Usual: view (matches Pantry's itemSheetHTML pattern) + separate edit ----
   function openUsualEditSheet(favIdx) {
     currentItemIdx = null;
     var f = FAVORITES[favIdx]; if (!f) return;
+    var st = storeById(f.store);
+    var info = [['Category', CATLABEL[f.cat] || 'Other']];
+    if (f.cat === 'other' && f.otherNote) info.push(['Category details', esc(f.otherNote)]);
+    info = info.concat([
+      ['Brand', f.brand ? esc(f.brand) : '—'],
+      ['Size', f.size ? esc(f.size) : '—'],
+      ['Price', f.price ? money(f.price) : '—']
+    ]);
+    var infoHtml = info.map(function (r) { return '<div class="det-info__row"><span class="det-info__k">' + r[0] + '</span><span class="det-info__v">' + r[1] + '</span></div>'; }).join('');
+    infoHtml += '<div class="det-info__row"><span class="det-info__k">Store</span>' +
+      '<button class="det-store" data-storepick="usual" data-idx="' + favIdx + '">' +
+        (st ? storeLogo(st.id, 18) + '<span>' + st.name + '</span>' : '<span class="det-anyone">Set store</span>') +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>';
+    infoHtml += '<div class="det-info__row"><span class="det-info__k">For <span class="opt">(optional)</span></span>' +
+      '<button class="det-store" data-whopickusual="' + favIdx + '">' +
+        (f.who ? '<span>' + esc(f.who) + '</span>' : '<span class="det-anyone">Anyone</span>') +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>';
+    var heroIcon = st ? storeLogo(st.id, 52) : '<span class="pchip" style="width:52px;height:52px;flex:0 0 52px;font-size:38px;">' + foodEmoji({ name: f.name, cat: f.cat }) + '</span>';
+    sheetTitle.textContent = f.name;
+    sheetBody.innerHTML =
+      '<div class="det-hero">' + heroIcon +
+        '<div style="flex:1 1 auto;min-width:0"><div class="det-name">' + esc(f.name) + '</div><div class="det-meta">' + (f.brand ? esc(f.brand) : (CATLABEL[f.cat] || 'Other')) + '</div></div>' +
+        '<button class="icon-btn" data-usualfieldsedit="' + favIdx + '" aria-label="Edit details"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>' +
+      '</div>' +
+      '<div class="det-badges">' + liveStatusForUsual(f.name) + '</div>' +
+      '<div class="det-card det-info">' + infoHtml + '</div>' +
+      '<button class="btn-primary" data-usualshop="' + favIdx + '">Add to shopping list</button>' +
+      '<button class="btn-ghost" data-usual="' + favIdx + '" style="margin-top:8px">Add to pantry</button>' +
+      '<button class="btn-ghost" data-usualremove="' + favIdx + '" style="margin-top:8px;color:var(--chili)">Remove from usuals</button>';
+    scrim.classList.add('show'); sheet.classList.add('show');
+  }
+  function openUsualFieldsEditSheet(favIdx) {
+    var f = FAVORITES[favIdx]; if (!f) return;
     sheetTitle.textContent = 'Edit ' + f.name;
     sheetBody.innerHTML =
-      '<form id="usualEditForm" data-favidx="' + favIdx + '">' +
-        '<div class="field"><label class="field__label" for="ufName">Item name</label><input class="input" id="ufName" value="' + esc(f.name) + '" required></div>' +
+      '<form id="usualFieldsEditForm" data-favidx="' + favIdx + '">' +
+        '<div class="field"><label class="field__label" for="ufeName">Item name</label><input class="input" id="ufeName" value="' + esc(f.name).replace(/"/g, '&quot;') + '" required></div>' +
+        '<div class="field"><label class="field__label" for="ufeCat">Category</label><select class="input" id="ufeCat">' + CAT_ORDER.map(function (c) { return '<option value="' + c + '"' + (c === f.cat ? ' selected' : '') + '>' + (CATLABEL[c] || 'Other') + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field" id="ufeOtherWrap" style="display:' + (f.cat === 'other' ? '' : 'none') + '"><label class="field__label" for="ufeOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="ufeOther" placeholder="e.g. pet supplies" value="' + esc(f.otherNote || '') + '"></div>' +
         '<div class="row2">' +
-          '<div class="field"><label class="field__label" for="ufBrand">Brand <span class="opt">(optional)</span></label><input class="input" id="ufBrand" value="' + esc(f.brand || '') + '"></div>' +
-          '<div class="field"><label class="field__label" for="ufSize">Size <span class="opt">(optional)</span></label><input class="input" id="ufSize" value="' + esc(f.size || '') + '"></div>' +
+          '<div class="field"><label class="field__label" for="ufeBrand">Brand <span class="opt">(optional)</span></label><input class="input" id="ufeBrand" value="' + esc(f.brand || '') + '"></div>' +
+          '<div class="field"><label class="field__label" for="ufeSize">Size <span class="opt">(optional)</span></label><input class="input" id="ufeSize" value="' + esc(f.size || '') + '"></div>' +
         '</div>' +
-        '<div class="field"><label class="field__label" for="ufCat">Category</label><select class="input" id="ufCat">' + CAT_ORDER.map(function (c) { return '<option value="' + c + '"' + (c === f.cat ? ' selected' : '') + '>' + (CATLABEL[c] || 'Other') + '</option>'; }).join('') + '</select></div>' +
-        '<div class="field"><label class="field__label" for="ufPrice">Price <span class="opt">(optional)</span></label><input class="input" id="ufPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (f.price ? f.price : '') + '"></div>' +
-        '<div class="field"><label class="field__label" for="ufStore">Store <span class="opt">(optional)</span></label><select class="input" id="ufStore" data-storeselect>' + storeSelectOptionsHTML(f.store, true) + '</select></div>' +
-        '<div class="field"><label class="field__label" for="ufWho">For <span class="opt">(optional)</span></label><select class="input" id="ufWho" data-familyselect>' + familySelectOptionsHTML(f.who || '') + '</select></div>' +
+        '<div class="field"><label class="field__label" for="ufePrice">Price <span class="opt">(optional)</span></label><input class="input" id="ufePrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (f.price ? f.price : '') + '"></div>' +
         '<button class="btn-primary" type="submit">Save changes</button>' +
-      '</form>' +
-      '<button class="btn-ghost" data-usualremove="' + favIdx + '" style="margin-top:10px;color:var(--chili)">Remove from usuals</button>';
+      '</form>';
     scrim.classList.add('show'); sheet.classList.add('show');
   }
   function removeUsual(i) {
@@ -1951,60 +1994,79 @@
   function shopCatToPantryCat(cat) {
     return cat === 'Produce' ? 'produce' : cat === 'Dairy' ? 'dairy' : cat === 'Meat' ? 'meat' : cat === 'Bakery' ? 'grain' : 'other';
   }
+  // ---- Shop item: view (matches Pantry's itemSheetHTML pattern) + separate edit ----
+  function favContains(name) { return FAVORITES.some(function (f) { return f.name.toLowerCase() === name.toLowerCase(); }); }
   function openShopItemSheet(idx) {
     currentItemIdx = null;
     var s = SHOP[idx]; if (!s) return;
     var st = storeById(s.store);
-    var qtyMatch = s.qty.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
-    var qtyNum = qtyMatch ? qtyMatch[1] : '1';
-    var qtyUnit = qtyMatch ? qtyMatch[2] : s.qty;
+    var isFav = favContains(s.name);
+    var info = [
+      ['Aisle', esc(s.cat) + (s.cat === 'Other' && s.otherNote ? ' — ' + esc(s.otherNote) : '')],
+      ['Size', s.size ? esc(s.size) : '—'],
+      ['Price', s.price ? money(s.price) : '—']
+    ].map(function (r) { return '<div class="det-info__row"><span class="det-info__k">' + r[0] + '</span><span class="det-info__v">' + r[1] + '</span></div>'; }).join('');
+    info += '<div class="det-info__row"><span class="det-info__k">Store</span>' +
+      '<button class="det-store" data-storepick="shop" data-idx="' + idx + '" data-return>' +
+        (st ? storeLogo(st.id, 18) + '<span>' + st.name + '</span>' : '<span class="det-anyone">Set store</span>') +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>';
+    info += '<div class="det-info__row"><span class="det-info__k">For <span class="opt">(optional)</span></span>' +
+      '<button class="det-store" data-whopickshop="' + idx + '">' +
+        (s.who ? '<span>' + esc(s.who) + '</span>' : '<span class="det-anyone">Anyone</span>') +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>';
     sheetTitle.textContent = s.name;
     sheetBody.innerHTML =
-      '<form id="shopDetailForm" data-shopidx="' + idx + '">' +
-        '<div class="field"><label class="field__label" for="sdName">Item</label><input class="input" id="sdName" value="' + s.name.replace(/"/g, '&quot;') + '" required></div>' +
-        '<div class="field"><label class="field__label">Quantity</label><div style="display:flex;align-items:center;gap:10px">' +
-          '<span class="stepper" data-sdqtyval="' + qtyNum + '"><button type="button" data-sdqtystep="dec">&minus;</button><span class="stepper__n" id="sdQtyNum">' + qtyNum + '</span><button type="button" data-sdqtystep="inc">+</button></span>' +
-          '<input class="input" id="sdQtyUnit" style="flex:1 1 auto" placeholder="unit (bag, gal, ct…)" value="' + esc(qtyUnit) + '">' +
-        '</div></div>' +
-        '<div class="row2"><div class="field"><label class="field__label" for="sdSize">Size <span class="opt">(optional)</span></label><input class="input" id="sdSize" placeholder="e.g. 16 oz" value="' + esc(s.size || '') + '"></div>' +
-        '<div class="field"><label class="field__label" for="sdPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sdPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (s.price ? s.price : '') + '"></div></div>' +
-        '<div class="field"><label class="field__label" for="sdCat">Aisle</label><select class="input" id="sdCat">' + SHOP_CATS.map(function (c) { return '<option' + (c === s.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
-        '<div class="field" id="sdOtherWrap" style="display:' + (s.cat === 'Other' ? '' : 'none') + '"><label class="field__label" for="sdOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sdOther" placeholder="e.g. pet supplies" value="' + esc(s.otherNote || '') + '"></div>' +
-        '<div class="det-info__row"><span class="det-info__k">Store</span>' +
-          '<button class="det-store" type="button" data-storepick="shop" data-idx="' + idx + '">' +
-            (st ? storeLogo(st.id, 18) + '<span>' + st.name + '</span>' : '<span class="det-anyone">Set store</span>') +
-            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
-        '<div class="det-info__row"><span class="det-info__k">For <span class="opt">(optional)</span></span>' +
-          '<button class="det-store" type="button" data-whopickshop="' + idx + '">' +
-            (s.who ? '<span>' + esc(s.who) + '</span>' : '<span class="det-anyone">Anyone</span>') +
-            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button></div>' +
-        '<div class="field__row"><label class="field__label" for="sdFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch' + (favContains(s.name) ? ' on' : '') + '" id="sdFav" role="switch" aria-checked="' + (favContains(s.name) ? 'true' : 'false') + '"></button></div>' +
-        '<button class="btn-primary" type="submit">Save changes</button>' +
-      '</form>' +
-      '<button class="btn-ghost" data-shopremove="' + idx + '" style="margin-top:10px;color:var(--chili)">Remove from list</button>';
+      '<div class="det-hero">' +
+        '<span class="pchip" style="width:52px;height:52px;flex:0 0 52px;font-size:38px;">' + foodEmoji({ name: s.name, cat: shopCatToPantryCat(s.cat) }) + '</span>' +
+        '<div style="flex:1 1 auto;min-width:0"><div class="det-name">' + esc(s.name) + '</div><div class="det-meta">' + esc(s.cat) + '</div></div>' +
+        '<button class="icon-btn" data-shopedit="' + idx + '" aria-label="Edit item details"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>' +
+        '<button class="star' + (isFav ? ' on' : '') + '" data-shopfav="' + idx + '" aria-label="Save as a usual" aria-pressed="' + (isFav ? 'true' : 'false') + '"><svg viewBox="0 0 24 24" fill="' + (isFav ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 17.8 6.7 20.4l1-5.8L3.5 9.5l5.9-.9L12 3Z"/></svg></button>' +
+      '</div>' +
+      '<div class="det-badges">' +
+        (s.tag === 'auto' ? '<span class="minitag b-fresh">Auto-added</span>' : '') +
+        (s.tag === 'low' ? '<span class="minitag b-chili">Low stock</span>' : '') +
+        (s.checked ? '<span class="alert__badge b-fresh">Bought</span>' : '<span class="alert__badge b-amber">Still needed</span>') +
+      '</div>' +
+      '<div class="det-card det-info">' + info + '</div>' +
+      '<div class="det-card"><div class="det-card__row"><span class="det-card__label">Quantity</span>' +
+        '<span class="stepper"><button data-shopqtystep="dec" data-idx="' + idx + '">&minus;</button><span class="stepper__n">' + esc(s.qty) + '</span><button data-shopqtystep="inc" data-idx="' + idx + '">+</button></span></div>' +
+        '<div class="det-card__hint">How much you plan to buy.</div></div>' +
+      '<div class="det-card"><div class="det-card__row"><span class="det-card__label">Bought</span>' +
+        '<button class="switch' + (s.checked ? ' on' : '') + '" data-shopchecktoggle="' + idx + '" role="switch" aria-checked="' + (s.checked ? 'true' : 'false') + '" aria-label="Mark bought"></button></div></div>' +
+      '<button class="btn-ghost" data-shopremove="' + idx + '" style="margin-top:4px;color:var(--chili)">Remove from list</button>';
     scrim.classList.add('show'); sheet.classList.add('show');
   }
-  function favContains(name) { return FAVORITES.some(function (f) { return f.name.toLowerCase() === name.toLowerCase(); }); }
-  // Opening the store/family sub-picker from inside the shop item detail form fully
-  // re-renders that form afterward — commit any in-progress (unsaved) edits first so
-  // they aren't silently lost when the sheet rebuilds from SHOP[idx].
-  function commitShopDetailDraft() {
-    var form = document.getElementById('shopDetailForm'); if (!form) return;
-    var idx = +form.getAttribute('data-shopidx');
-    var sd = SHOP[idx]; if (!sd) return;
-    var nameEl = document.getElementById('sdName');
-    if (nameEl && nameEl.value.trim()) sd.name = nameEl.value.trim();
-    var qtyNumEl = document.getElementById('sdQtyNum'), qtyUnitEl = document.getElementById('sdQtyUnit');
-    if (qtyNumEl) { var unit = qtyUnitEl ? qtyUnitEl.value.trim() : ''; sd.qty = unit ? (qtyNumEl.textContent.trim() + ' ' + unit) : qtyNumEl.textContent.trim(); }
-    var priceEl = document.getElementById('sdPrice');
-    if (priceEl) { var pv = parseFloat(priceEl.value); sd.price = (!isNaN(pv) && pv >= 0) ? pv : 0; }
-    var catEl = document.getElementById('sdCat');
-    if (catEl) {
-      sd.cat = catEl.value;
-      var otherEl = document.getElementById('sdOther');
-      if (catEl.value === 'Other' && otherEl && otherEl.value.trim()) sd.otherNote = otherEl.value.trim();
-      else delete sd.otherNote;
-    }
+  function stepShopQty(idx, dir) {
+    var s = SHOP[idx]; if (!s) return;
+    var m = s.qty.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+    var num = m ? parseFloat(m[1]) : 0;
+    var unit = m ? m[2] : s.qty;
+    num = Math.max(0, num + (dir === 'inc' ? 1 : -1));
+    s.qty = unit ? (num + ' ' + unit) : String(num);
+    renderShopping(); openShopItemSheet(idx);
+  }
+  function toggleShopCheckedFromSheet(idx) { toggleShopItem(idx); openShopItemSheet(idx); }
+  function toggleShopFav(idx) {
+    var s = SHOP[idx]; if (!s) return;
+    var isFav = favContains(s.name);
+    syncFavorite({ name: s.name, brand: '', size: s.size || s.qty, cat: shopCatToPantryCat(s.cat), store: s.store, price: s.price, who: s.who || '', fav: !isFav });
+    renderUsuals(); renderByStore();
+    openShopItemSheet(idx);
+    showToast(!isFav ? 'Saved ' + s.name + ' to your usuals' : 'Removed from your usuals');
+  }
+  function openShopItemEditSheet(idx) {
+    var s = SHOP[idx]; if (!s) return;
+    sheetTitle.textContent = 'Edit ' + s.name;
+    sheetBody.innerHTML =
+      '<form id="shopItemEditForm" data-shopidx="' + idx + '">' +
+        '<div class="field"><label class="field__label" for="seName">Item name</label><input class="input" id="seName" value="' + s.name.replace(/"/g, '&quot;') + '" required></div>' +
+        '<div class="field"><label class="field__label" for="seCat">Aisle</label><select class="input" id="seCat">' + SHOP_CATS.map(function (c) { return '<option' + (c === s.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field" id="seOtherWrap" style="display:' + (s.cat === 'Other' ? '' : 'none') + '"><label class="field__label" for="seOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="seOther" placeholder="e.g. pet supplies" value="' + esc(s.otherNote || '') + '"></div>' +
+        '<div class="row2"><div class="field"><label class="field__label" for="seSize">Size <span class="opt">(optional)</span></label><input class="input" id="seSize" placeholder="e.g. 16 oz" value="' + esc(s.size || '') + '"></div>' +
+        '<div class="field"><label class="field__label" for="sePrice">Price <span class="opt">(optional)</span></label><input class="input" id="sePrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (s.price ? s.price : '') + '"></div></div>' +
+        '<button class="btn-primary" type="submit">Save changes</button>' +
+      '</form>';
+    scrim.classList.add('show'); sheet.classList.add('show');
   }
   function removeShopItem(i) {
     var s = SHOP[i]; if (!s) return;
@@ -2085,15 +2147,6 @@
   document.addEventListener('click', function (e) {
     var rm = e.target.closest('[data-shopremove]');
     if (rm) { removeShopItem(+rm.getAttribute('data-shopremove')); return; }
-    var qtyStep = e.target.closest('[data-sdqtystep]');
-    if (qtyStep) {
-      var wrap = qtyStep.closest('[data-sdqtyval]');
-      var cur = parseFloat(wrap.getAttribute('data-sdqtyval')) || 0;
-      cur = Math.max(0, cur + (qtyStep.getAttribute('data-sdqtystep') === 'inc' ? 1 : -1));
-      wrap.setAttribute('data-sdqtyval', cur);
-      wrap.querySelector('#sdQtyNum').textContent = cur;
-      return;
-    }
     var sQtyStep = e.target.closest('[data-sqtystep]');
     if (sQtyStep) {
       var sWrap = sQtyStep.closest('[data-sqtyval]');
@@ -2107,8 +2160,9 @@
   document.addEventListener('change', function (e) {
     if (e.target.id === 'mCat') { document.getElementById('mOtherWrap').style.display = e.target.value === 'other' ? '' : 'none'; }
     if (e.target.id === 'eCat') { document.getElementById('eOtherWrap').style.display = e.target.value === 'other' ? '' : 'none'; }
+    if (e.target.id === 'ufeCat') { document.getElementById('ufeOtherWrap').style.display = e.target.value === 'other' ? '' : 'none'; }
     if (e.target.id === 'sCat') { document.getElementById('sOtherWrap').style.display = e.target.value === 'Other' ? '' : 'none'; }
-    if (e.target.id === 'sdCat') { document.getElementById('sdOtherWrap').style.display = e.target.value === 'Other' ? '' : 'none'; }
+    if (e.target.id === 'seCat') { document.getElementById('seOtherWrap').style.display = e.target.value === 'Other' ? '' : 'none'; }
     if (e.target.hasAttribute && e.target.hasAttribute('data-storeselect') && e.target.value === '__new__') {
       var selectEl = e.target;
       var prevVal = selectEl.getAttribute('data-prevvalue') || '';
@@ -2200,46 +2254,45 @@
       closeSheet();
       return;
     }
-    if (e.target.id === 'usualEditForm') {
+    if (e.target.id === 'usualFieldsEditForm') {
       e.preventDefault();
-      var ufIdx = +e.target.getAttribute('data-favidx');
-      var uf = FAVORITES[ufIdx]; if (!uf) { closeSheet(); return; }
-      var ufName = document.getElementById('ufName').value.trim();
-      if (!ufName) { document.getElementById('ufName').focus(); return; }
-      uf.name = ufName;
-      uf.brand = document.getElementById('ufBrand').value.trim();
-      uf.size = document.getElementById('ufSize').value.trim();
-      uf.cat = document.getElementById('ufCat').value;
-      var ufPriceVal = parseFloat(document.getElementById('ufPrice').value);
-      uf.price = (!isNaN(ufPriceVal) && ufPriceVal >= 0) ? ufPriceVal : 0;
-      uf.store = document.getElementById('ufStore').value;
-      uf.who = document.getElementById('ufWho').value;
-      closeSheet(); renderUsuals(); renderByStore(); renderStoreChips();
-      showToast('Saved changes to ' + uf.name);
+      var ufeIdx = +e.target.getAttribute('data-favidx');
+      var ufe = FAVORITES[ufeIdx]; if (!ufe) { closeSheet(); return; }
+      var ufeName = document.getElementById('ufeName').value.trim();
+      if (!ufeName) { document.getElementById('ufeName').focus(); return; }
+      ufe.name = ufeName;
+      ufe.cat = document.getElementById('ufeCat').value;
+      var ufeOtherVal = document.getElementById('ufeOther').value.trim();
+      if (ufe.cat === 'other' && ufeOtherVal) ufe.otherNote = ufeOtherVal; else delete ufe.otherNote;
+      ufe.brand = document.getElementById('ufeBrand').value.trim();
+      ufe.size = document.getElementById('ufeSize').value.trim();
+      var ufePriceVal = parseFloat(document.getElementById('ufePrice').value);
+      ufe.price = (!isNaN(ufePriceVal) && ufePriceVal >= 0) ? ufePriceVal : 0;
+      renderUsuals(); renderByStore();
+      openUsualEditSheet(ufeIdx);
+      showToast('Saved changes to ' + ufe.name);
       return;
     }
-    if (e.target.id === 'shopDetailForm') {
+    if (e.target.id === 'shopItemEditForm') {
       e.preventDefault();
-      var sdIdx = +e.target.getAttribute('data-shopidx');
-      var sd = SHOP[sdIdx]; if (!sd) { closeSheet(); return; }
-      var sdName = document.getElementById('sdName').value.trim();
-      if (!sdName) { document.getElementById('sdName').focus(); return; }
-      var sdCatVal = document.getElementById('sdCat').value;
-      var sdPriceVal = parseFloat(document.getElementById('sdPrice').value);
-      var sdOtherVal = document.getElementById('sdOther').value.trim();
-      var sdFavOn = document.getElementById('sdFav').classList.contains('on');
-      sd.name = sdName;
-      var sdQtyNum = document.getElementById('sdQtyNum').textContent.trim();
-      var sdQtyUnit = document.getElementById('sdQtyUnit').value.trim();
-      sd.qty = sdQtyUnit ? (sdQtyNum + ' ' + sdQtyUnit) : sdQtyNum;
-      sd.cat = sdCatVal;
-      sd.price = (!isNaN(sdPriceVal) && sdPriceVal >= 0) ? sdPriceVal : 0;
-      var sdSizeVal = document.getElementById('sdSize').value.trim();
-      if (sdSizeVal) sd.size = sdSizeVal; else delete sd.size;
-      if (sdCatVal === 'Other' && sdOtherVal) sd.otherNote = sdOtherVal; else delete sd.otherNote;
-      syncFavorite({ name: sd.name, brand: '', size: sd.size || sd.qty, cat: shopCatToPantryCat(sdCatVal), store: sd.store, price: sd.price, who: sd.who || '', fav: sdFavOn });
-      closeSheet(); renderShopping(); renderUsuals();
-      showToast('Saved changes to ' + sd.name);
+      var seIdx = +e.target.getAttribute('data-shopidx');
+      var se = SHOP[seIdx]; if (!se) { closeSheet(); return; }
+      var seName = document.getElementById('seName').value.trim();
+      if (!seName) { document.getElementById('seName').focus(); return; }
+      var seCatVal = document.getElementById('seCat').value;
+      var sePriceVal = parseFloat(document.getElementById('sePrice').value);
+      var seOtherVal = document.getElementById('seOther').value.trim();
+      var seSizeVal = document.getElementById('seSize').value.trim();
+      var wasFav = favContains(se.name);
+      se.name = seName;
+      se.cat = seCatVal;
+      se.price = (!isNaN(sePriceVal) && sePriceVal >= 0) ? sePriceVal : 0;
+      if (seSizeVal) se.size = seSizeVal; else delete se.size;
+      if (seCatVal === 'Other' && seOtherVal) se.otherNote = seOtherVal; else delete se.otherNote;
+      if (wasFav) syncFavorite({ name: se.name, brand: '', size: se.size || se.qty, cat: shopCatToPantryCat(seCatVal), store: se.store, price: se.price, who: se.who || '', fav: true });
+      renderShopping(); renderUsuals(); renderByStore();
+      openShopItemSheet(seIdx);
+      showToast('Saved changes to ' + se.name);
       return;
     }
     if (e.target.id !== 'manualForm') return;

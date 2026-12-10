@@ -1925,7 +1925,7 @@
         html += '<div class="slitem' + (s.checked ? ' done' : '') + '" data-i="' + o.i + '">' +
           '<button class="slcheck" data-shopcheck="' + o.i + '" aria-label="' + (s.checked ? 'Mark not bought' : 'Mark bought') + '"><span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span></button>' +
           '<button class="slitem__main" data-shopdetail="' + o.i + '">' +
-            '<span class="shopitem__body"><span class="shopitem__name">' + esc(s.name) + (favContains(s.name) ? ' <span class="favstar" title="Saved as a usual">&#9733;</span>' : '') + '</span><span class="shopitem__sub">' + esc(s.qty) + ' · ' + money(s.price) + '</span></span></button>' +
+            '<span class="shopitem__body"><span class="shopitem__name">' + esc(s.name) + (favContains(s.name) ? ' <span class="favstar" title="Saved as a usual">&#9733;</span>' : '') + '</span><span class="shopitem__sub">' + esc(s.qty) + (s.size ? ' · ' + esc(s.size) : '') + ' · ' + money(s.price) + '</span></span></button>' +
           '<div class="slitem__right">' + tag +
             '<button class="slstore" data-storepick="shop" data-idx="' + o.i + '" title="' + (st ? st.name : 'Set store') + '" aria-label="Store: ' + (st ? st.name : 'set store') + '">' + storeLogo(s.store, 24) + '</button>' +
           '</div>' +
@@ -1966,7 +1966,8 @@
           '<span class="stepper" data-sdqtyval="' + qtyNum + '"><button type="button" data-sdqtystep="dec">&minus;</button><span class="stepper__n" id="sdQtyNum">' + qtyNum + '</span><button type="button" data-sdqtystep="inc">+</button></span>' +
           '<input class="input" id="sdQtyUnit" style="flex:1 1 auto" placeholder="unit (bag, gal, ct…)" value="' + esc(qtyUnit) + '">' +
         '</div></div>' +
-        '<div class="field"><label class="field__label" for="sdPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sdPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (s.price ? s.price : '') + '"></div>' +
+        '<div class="row2"><div class="field"><label class="field__label" for="sdSize">Size <span class="opt">(optional)</span></label><input class="input" id="sdSize" placeholder="e.g. 16 oz" value="' + esc(s.size || '') + '"></div>' +
+        '<div class="field"><label class="field__label" for="sdPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sdPrice" type="number" step="0.01" min="0" placeholder="0.00" value="' + (s.price ? s.price : '') + '"></div></div>' +
         '<div class="field"><label class="field__label" for="sdCat">Aisle</label><select class="input" id="sdCat">' + SHOP_CATS.map(function (c) { return '<option' + (c === s.cat ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" id="sdOtherWrap" style="display:' + (s.cat === 'Other' ? '' : 'none') + '"><label class="field__label" for="sdOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sdOther" placeholder="e.g. pet supplies" value="' + esc(s.otherNote || '') + '"></div>' +
         '<div class="det-info__row"><span class="det-info__k">Store</span>' +
@@ -2030,7 +2031,11 @@
     sheetBody.innerHTML =
       '<form id="shopForm" autocomplete="off">' +
         '<div class="field"><label class="field__label" for="sName">Item</label><input class="input" id="sName" placeholder="e.g. Paper towels" required></div>' +
-        '<div class="row2"><div class="field"><label class="field__label" for="sQty">Quantity</label><input class="input" id="sQty" placeholder="1 pack" value="1"></div>' +
+        '<div class="field"><label class="field__label">Quantity</label><div style="display:flex;align-items:center;gap:10px">' +
+          '<span class="stepper" data-sqtyval="1"><button type="button" data-sqtystep="dec">&minus;</button><span class="stepper__n" id="sQtyNum">1</span><button type="button" data-sqtystep="inc">+</button></span>' +
+          '<input class="input" id="sQtyUnit" style="flex:1 1 auto" placeholder="unit (bag, gal, ct…)" value="ct">' +
+        '</div></div>' +
+        '<div class="row2"><div class="field"><label class="field__label" for="sSize">Size <span class="opt">(optional)</span></label><input class="input" id="sSize" placeholder="e.g. 16 oz"></div>' +
         '<div class="field"><label class="field__label" for="sPrice">Price <span class="opt">(optional)</span></label><input class="input" id="sPrice" type="number" step="0.01" min="0" placeholder="0.00"></div></div>' +
         '<div class="field"><label class="field__label" for="sCat">Aisle</label><select class="input" id="sCat">' + SHOP_CATS.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" id="sOtherWrap" style="display:none"><label class="field__label" for="sOther">What kind of item? <span class="opt">(optional)</span></label><input class="input" id="sOther" placeholder="e.g. pet supplies"></div>' +
@@ -2063,7 +2068,7 @@
         '<div class="field"><label class="field__label" for="mStore">Preferred store <span class="opt">(optional)</span></label><select class="input" id="mStore" data-storeselect>' + storeSelectOptionsHTML('', true) + '</select></div>' +
         '<div class="field"><label class="field__label" for="mWho">For <span class="opt">(optional)</span></label><select class="input" id="mWho" data-familyselect>' + familySelectOptionsHTML('') + '</select></div>' +
         '<div class="field__row"><label class="field__label" for="mFav" style="margin:0">Save as a usual <span class="opt">(optional)</span></label><button type="button" class="switch" id="mFav" role="switch" aria-checked="false"></button></div>' +
-        '<button class="btn-primary" type="submit">Add to pantry</button>' +
+        '<button class="btn-primary" type="submit">Add item</button>' +
       '</form>';
   }
 
@@ -2087,6 +2092,15 @@
       cur = Math.max(0, cur + (qtyStep.getAttribute('data-sdqtystep') === 'inc' ? 1 : -1));
       wrap.setAttribute('data-sdqtyval', cur);
       wrap.querySelector('#sdQtyNum').textContent = cur;
+      return;
+    }
+    var sQtyStep = e.target.closest('[data-sqtystep]');
+    if (sQtyStep) {
+      var sWrap = sQtyStep.closest('[data-sqtyval]');
+      var sCur = parseFloat(sWrap.getAttribute('data-sqtyval')) || 0;
+      sCur = Math.max(0, sCur + (sQtyStep.getAttribute('data-sqtystep') === 'inc' ? 1 : -1));
+      sWrap.setAttribute('data-sqtyval', sCur);
+      sWrap.querySelector('#sQtyNum').textContent = sCur;
       return;
     }
   });
@@ -2136,10 +2150,15 @@
       var sStoreVal = document.getElementById('sStore').value;
       var sOtherVal = document.getElementById('sOther').value.trim();
       var sFavOn = document.getElementById('sFav').classList.contains('on');
-      var shopRec = { name: sn, qty: document.getElementById('sQty').value.trim() || '1', cat: sCatVal, tag: null, price: (!isNaN(sPriceVal) && sPriceVal >= 0) ? sPriceVal : 0, store: sStoreVal, who: document.getElementById('sWho').value, checked: false };
+      var sQtyNumVal = document.getElementById('sQtyNum').textContent.trim();
+      var sQtyUnitVal = document.getElementById('sQtyUnit').value.trim();
+      var sSizeVal = document.getElementById('sSize').value.trim();
+      var sQty = sQtyUnitVal ? (sQtyNumVal + ' ' + sQtyUnitVal) : sQtyNumVal;
+      var shopRec = { name: sn, qty: sQty, cat: sCatVal, tag: null, price: (!isNaN(sPriceVal) && sPriceVal >= 0) ? sPriceVal : 0, store: sStoreVal, who: document.getElementById('sWho').value, checked: false };
+      if (sSizeVal) shopRec.size = sSizeVal;
       if (sCatVal === 'Other' && sOtherVal) shopRec.otherNote = sOtherVal;
       SHOP.push(shopRec);
-      if (sFavOn) syncFavorite({ name: sn, brand: '', size: shopRec.qty, cat: shopCatToPantryCat(sCatVal), store: sStoreVal, price: shopRec.price, who: shopRec.who || '', fav: true });
+      if (sFavOn) syncFavorite({ name: sn, brand: '', size: sSizeVal || shopRec.qty, cat: shopCatToPantryCat(sCatVal), store: sStoreVal, price: shopRec.price, who: shopRec.who || '', fav: true });
       renderUsuals();
       closeSheet(); renderShopping(); showToast('Added ' + sn + ' to shopping list');
       return;
@@ -2215,8 +2234,10 @@
       sd.qty = sdQtyUnit ? (sdQtyNum + ' ' + sdQtyUnit) : sdQtyNum;
       sd.cat = sdCatVal;
       sd.price = (!isNaN(sdPriceVal) && sdPriceVal >= 0) ? sdPriceVal : 0;
+      var sdSizeVal = document.getElementById('sdSize').value.trim();
+      if (sdSizeVal) sd.size = sdSizeVal; else delete sd.size;
       if (sdCatVal === 'Other' && sdOtherVal) sd.otherNote = sdOtherVal; else delete sd.otherNote;
-      syncFavorite({ name: sd.name, brand: '', size: sd.qty, cat: shopCatToPantryCat(sdCatVal), store: sd.store, price: sd.price, who: sd.who || '', fav: sdFavOn });
+      syncFavorite({ name: sd.name, brand: '', size: sd.size || sd.qty, cat: shopCatToPantryCat(sdCatVal), store: sd.store, price: sd.price, who: sd.who || '', fav: sdFavOn });
       closeSheet(); renderShopping(); renderUsuals();
       showToast('Saved changes to ' + sd.name);
       return;

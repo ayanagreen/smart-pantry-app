@@ -45,6 +45,8 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - Shop → Person → pick someone → "+ Add an item" now prefills the "For" field with that person instead of requiring it again
 - Profile: family members can be drag-reordered (grip handle, works with mouse and touch); "Shared" stays pinned last
 - Manage Stores: stores list alphabetically by default, with the same grip-handle drag-reorder as family members; a custom order (once set) applies everywhere stores are listed (chips, dropdowns, Group-by headers), with a "Reset to alphabetical order" action to undo it — persists via the localStorage stopgap like everything else
+- Shop "Add an item" form's Quantity field now matches the item detail/edit form exactly (stepper + unit, instead of a single free-text field), and both gained an optional Size field (parity with Pantry); shopping list rows show Size when set
+- Renamed the Pantry manual-add submit button from "Add to pantry" to "Add item" — "Pantry" was also one of the four storage-location choices in that same form, so the button text overloaded the word confusingly
 
 ## Paused / deferred on purpose (explicitly set aside to revisit later)
 

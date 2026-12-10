@@ -44,6 +44,7 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - **Real data-loss bug fixed:** new stores, family members, and edits were disappearing on reload/republish (Walmart, Amazon, Nana all reported lost) because nothing persisted anywhere — added a localStorage-based stopgap (same-browser only; see note below) with a reload-tested fix for an ordering bug that would have silently undone it
 - Shop → Person → pick someone → "+ Add an item" now prefills the "For" field with that person instead of requiring it again
 - Profile: family members can be drag-reordered (grip handle, works with mouse and touch); "Shared" stays pinned last
+- Manage Stores: stores list alphabetically by default, with the same grip-handle drag-reorder as family members; a custom order (once set) applies everywhere stores are listed (chips, dropdowns, Group-by headers), with a "Reset to alphabetical order" action to undo it — persists via the localStorage stopgap like everything else
 
 ## Paused / deferred on purpose (explicitly set aside to revisit later)
 
@@ -52,7 +53,7 @@ Living backlog for the app. Keep this updated as items are added, started, or fi
 - [ ] **Full data-persistence rebuild** — move Pantry, Shopping List, Usuals, Stores, and Family from in-page JS arrays to the Artifact's shared `db` capability, so data is real, persistent, and shared live between Ayana and her husband (not per-browser-tab). Needs: declare `db` + `user` capabilities, write rules allowing both of them to read/write shared docs, migrate every render/mutation function from array access to `db` get/set/query, and a one-time decision on whether write access requires being signed in + granted Contributor access on the artifact, or is opened up to anyone with the link.
 - [ ] **Real account behind "AG"** — Profile screen exists now, but it's explicitly a placeholder (no sign-in, no email, nothing backing it beyond this app's own data). Revisit once/if that's wanted.
 - [ ] **Shop "My List" filtered/grouped by person** — the Store/Person/Aisle dimensions currently only apply to the *usuals* browser (Shop → Store/Person/Aisle tabs); the actual shopping list (My List, with its existing Group by Aisle/Store) doesn't yet have a Group by Person option.
-- [ ] **Drag-and-drop custom ordering for Stores and Aisles** — Family members now have it (Profile screen); Stores and Aisles still only have the alphabetical default, no custom override yet. Same underlying mechanism (pointer-events based reorder) should extend cleanly to both.
+- [ ] **Drag-and-drop custom ordering for Aisles** — Family members (Profile) and Stores (Manage Stores) now have it; Aisles still only have the alphabetical default, no custom override yet. Same underlying mechanism (pointer-events based reorder) should extend cleanly.
 - [ ] **Full data-persistence rebuild (shared `db` capability) — priority raised.** The localStorage stopgap (above) fixes same-browser data loss, but does **not** sync between Ayana's and her husband's devices/browsers — each still only sees their own local copy. Given how much real usage (stores, family members, usuals) is accumulating now, this should move up the queue rather than continue being deferred indefinitely.
 
 ## New tweaks to triage
